@@ -6,4 +6,4 @@ Instructions for downloading full dataset:
 
 1. Download the wikiart painting dataset here: https://drive.google.com/file/d/1vTChp3nU5GQeLkPwotrybpUGUXj12BTK/view
 2. Unzip the file, and add the resulting folder to this project as /data/wikiart/ 
-3. Run image_data_data_reformatting.py to reformat the data alphabetically 
+3. Run image_data_reformatting.py to reformat the data alphabetically 
