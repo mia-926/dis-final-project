@@ -2,8 +2,9 @@ from importlib.resources import contents
 import os 
 from pathlib import Path 
 import shutil 
-
 parent_path = Path(__file__).parent.parent 
+from tensorflow import keras 
+
 # path: str = str(directory) + "/data/testwikiart" 
 wikiart_path: str = str(parent_path) + "/data/wikiart" 
 alphabet: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ" 
@@ -42,4 +43,3 @@ for file in os.listdir(directory):
     if filename.endswith(".jpg") or filename.endswith(".jpeg") or filename.endswith(".JPG") or filename.endswith(".JPEG"): 
         first_letter = filename[0] 
         shutil.move(wikiart_path + "/" + filename, wikiart_path + "/" + first_letter.upper() + "/" + filename)
-    
