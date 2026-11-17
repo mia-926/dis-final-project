@@ -1,0 +1,9 @@
+We have not included the initial dataset in this repository due to its large size (close to 30GB)
+Instead, we have included instructions for how to download it if you choose to do so. 
+A smaller subset of the data will be used later for training and included in the repository. 
+
+Instructions for downloading full dataset: 
+
+1. Download the wikiart painting dataset here: https://drive.google.com/file/d/1vTChp3nU5GQeLkPwotrybpUGUXj12BTK/view
+2. Unzip the file, and add the resulting folder to this project as /data/wikiart/ 
+3. Run image_data_data_reformatting.py to reformat the data alphabetically 
