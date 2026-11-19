@@ -3,7 +3,7 @@ from pathlib import Path
 import random 
 import csv
 import keras 
-import numpy 
+import numpy as np
 
 directory = Path(__file__).parent.parent 
 image_path: str = str(directory) + "/data/wikiart" 
@@ -26,7 +26,6 @@ def parse_artwork_data():
         next(artemis_dataset) # skips header 
 
         for line_number, parts in enumerate(reader, start=2):
-            print(f"Processing line {line_number}: {parts}")  # Debugging output
             if len(parts) != 5: # each line should have 5 columns
                 raise ValueError(f"Line {line_number} has unexpected number of columns: {len(parts)}. Expected 5 columns.")
             
@@ -35,7 +34,7 @@ def parse_artwork_data():
             explanation = parts[3]
             artworks.append(Artwork(painting, emotion, explanation))
             
-    return artworks
+    return np.array(artworks)
 
 
 class Artwork:
@@ -79,8 +78,9 @@ class Artwork:
 
 
 # Picks 20 random artworks from the dataset and prints their information for debugging purposes 
-artworks = parse_artwork_data() 
-print(f"Parsed {len(artworks)} artworks from the dataset.") 
-for x in range(20): 
-    artwork = random.choice(artworks) 
-    print(f"Artwork: {artwork.painting_path}\n Emotion: {artwork.emotion}\n Explanation: {artwork.explanation}\n\n")
+
+# artworks = parse_artwork_data() 
+# print(f"Parsed {len(artworks)} artworks from the dataset.") 
+# for x in range(20): 
+#     artwork = random.choice(artworks) 
+#     print(f"Artwork: {artwork.painting_path}\n Emotion: {artwork.emotion}\n Explanation: {artwork.explanation}\n\n")
