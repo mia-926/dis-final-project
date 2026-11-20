@@ -3,16 +3,36 @@ from pathlib import Path
 import random 
 import csv
 import keras 
-import numpy as np
+import numpy as np 
+import pandas 
+import hashlib 
+import pickle 
 
+# Path data (do not change): 
 directory = Path(__file__).parent.parent 
 image_path: str = str(directory) + "/data/wikiart" 
 text_path: str = str(directory) + "/data/artemis_v0/artemis_dataset_release_v0.csv"
 
+# The salt is used to randomize the hash values for artwork to ensure both test and train have 
+# all SMK artworks. This can be checked with the validate_artworks() function. If it returns false for 
+# either test or train, then the salt should be changed and the data should be reprocessed. Once it 
+# returns true for both test and train, the salt should be kept constant for all future processing.
+salt: str = "a" 
+
+# The split is the percentage of data to be used for training, where the rest is used for testing. 
+# For example, a split of 0.8 means 80% of the data is used for training and 20% is used for testing. 
+split: int = 0.8 
+
+# The image_dimensions is the size of the images to be used for training and testing.
+# For example, an image_dimensions of 224 means the images will be resized to 224x224 pixels. 
+image_dimensions: int = 224 
+
+
 def parse_artwork_data(): 
     """
-    Parses the artwork data from the CSV file and returns a list of Artwork objects.
-    See documentation for the Artwork class for more information on its structure.
+    Parses the artwork data from the CSV file and returns two lists of Artwork objects as a tuple, 
+    one for training and one for testing, based on the specified split. 
+    See documentation for the Artwork class for more information on its structure. 
 
     artemis_dataset is a CSV file of the format: 
     [art_style][painting][emotion][utterance][repetition], 
@@ -20,7 +40,8 @@ def parse_artwork_data():
     For the purpose of this project, we are concerned with painting, emotion, and utterance. 
     """
 
-    artworks = []
+    train = []
+    test = []
     with open(text_path, "r", newline="", encoding="utf-8") as artemis_dataset:
         reader = csv.reader(artemis_dataset) # using CSV reader to handle potential commas in the explanation column
         next(artemis_dataset) # skips header 
@@ -32,17 +53,28 @@ def parse_artwork_data():
             painting = parts[1]
             emotion = parts[2]
             explanation = parts[3]
-            artworks.append(Artwork(painting, emotion, explanation))
+            hash = hashlib.md5((painting + salt).encode('utf-8')).hexdigest() # creates a unique hash for each artwork that is consistent across runs 
+            normalized_hash = int(hash, 16) / (1 << 128) 
+            if normalized_hash > split: 
+                test.append(Artwork(painting, emotion, explanation, normalized_hash))
+            else:
+                train.append(Artwork(painting, emotion, explanation, normalized_hash))
             
-    return np.array(artworks)
+    return np.array(train), np.array(test)
 
 
 class Artwork:
     """
     Each Artwork object represents a single artwork entry from the dataset, containing: 
+    - painting_name: The name of the painting, without additional path data or file extentions. 
     - painting_path: The path to the image file of the artwork. 
     - emotion: The name of the emotion associated with the artwork. 
     - explanation: The explanation of the emotion associated with the artwork. 
+    - hash: A unique hash value for the artwork, generated from the painting name and a salt. 
+      It is consistent across runs, assuming the salt remains unchanged. Note: The hash is the same 
+      for every painting, regardless of the emotion or explanation associated with it. This is intentional 
+      in order for all data entries associated with a given painting to be grouped together in either 
+      the training or testing set. 
 
     The class also includes the process_image method, which takes in an image path, 
     resizes and normalizes it, and returns the processed image data as a NumPy array 
@@ -51,10 +83,53 @@ class Artwork:
     The processed image is not stored in the object in order to save memory. 
     """
 
-    def __init__(self, painting, emotion, explanation):
+    over_threshold: int = 0 # class variable to keep track of the number of artworks with hash > threshold 
+    total_entries: int = 0 # class variable to keep track of the total number of entries processed 
+
+
+    def __init__(self, painting, emotion, explanation, hash):
+        self.painting_name = painting 
         self.painting_path = self.get_image_path(painting) 
         self.emotion = emotion
         self.explanation = explanation 
+        self.hash = hash 
+        Artwork.total_entries += 1 
+        if self.hash > split: 
+            Artwork.over_threshold += 1 
+
+
+    @staticmethod
+    def determine_split_accuracy(): 
+        """
+        Prints the expected and actual values for the number of entries selected as training vs. test data.
+        Used for validation and debugging purposes. 
+        """
+        training_data_expected = int(Artwork.total_entries * split)
+        test_data_expected = Artwork.total_entries - training_data_expected
+        training_data_actual = Artwork.total_entries - Artwork.over_threshold
+        test_data_actual = Artwork.over_threshold
+        training_data_percentage = (training_data_actual / Artwork.total_entries) * 100
+        test_data_percentage = (test_data_actual / Artwork.total_entries) * 100
+
+        print(f"Total entries processed: {Artwork.total_entries}\n")
+        print(f"Expected split: {split * 100:.2f}% training, {(1 - split) * 100:.2f}% test") 
+        print(f"(Expected: {training_data_expected} training, {test_data_expected} test)\n")
+        print(f"Actual split: {training_data_percentage:.2f}% training, {test_data_percentage:.2f}% test")
+        print(f"(Actual: {training_data_actual} training, {test_data_actual} test)\n") 
+
+
+    @staticmethod 
+    def validate_artworks(training_data, testing_data): 
+        """
+        Given a list of training and testing Artwork objects, validate_artwork returns a list of 
+        any overlapping paintings between the two sets. Ideally, this list should be empty. 
+        """ 
+
+        training_paintings: set = {artwork.painting_name for artwork in training_data}
+        testing_paintings: set = {artwork.painting_name for artwork in testing_data}
+
+        return training_paintings.intersection(testing_paintings) 
+
 
     def get_image_path(self, painting): 
         """
@@ -62,6 +137,7 @@ class Artwork:
         """
         subdirectory = painting[0].upper()  # gets the first letter of the painting name 
         return os.path.join(image_path, subdirectory, painting + ".jpg") 
+    
 
     def process_image(self, image_path):
         """
@@ -70,17 +146,39 @@ class Artwork:
         Usage: img_array = self.process_image(self.painting_path) 
         """
 
-        img = keras.utils.load_img(image_path, target_size=(224, 224))
+        img = keras.utils.load_img(image_path, target_size=(image_dimensions, image_dimensions))
         img_array = keras.utils.img_to_array(img)
-        img_batch = numpy.expand_dims(img_array, axis=0) # adds a batch dimension to the image array 
+        img_batch = np.expand_dims(img_array, axis=0) # adds a batch dimension to the image array 
         img_normalized = img_batch / 255.0 # normalizes pixel values to between [0, 1] 
         return img_normalized 
+    
+
+"""
+Assembles the training and testing datasets, determines the split accuracy, validates that there 
+are no overlapping artworks, and saves everything in a .h5 file for later use. 
+"""
+verbose: bool = True 
+
+train, test = parse_artwork_data() 
+print(f"Parsed {len(train)} artworks for training and {len(test)} for testing.") 
+
+if verbose: 
+    print("Picking 20 random artworks from the training set\n") 
+    for x in range(20): 
+        artwork = random.choice(train) 
+        print(f"Artwork: {artwork.painting_path}\n Emotion: {artwork.emotion}\n Explanation: {artwork.explanation}\n Hash: {artwork.hash}\n\n") 
+
+    print("Picking 20 random artworks from the test set\n") 
+    for x in range(20): 
+        artwork = random.choice(test) 
+        print(f"Artwork: {artwork.painting_path}\n Emotion: {artwork.emotion}\n Explanation: {artwork.explanation}\n Hash: {artwork.hash}\n\n") 
+
+Artwork.determine_split_accuracy() 
+
+overlapping_artwork = Artwork.validate_artworks(train, test) 
+if overlapping_artwork: 
+    print(f"Overlapping artworks: {overlapping_artwork}") 
+    os.error(f"{len(overlapping_artwork)} overlapping artworks found between training and testing datasets.") 
+print("No overlapping artworks found between training and testing datasets.") 
 
 
-# Picks 20 random artworks from the dataset and prints their information for debugging purposes 
-
-# artworks = parse_artwork_data() 
-# print(f"Parsed {len(artworks)} artworks from the dataset.") 
-# for x in range(20): 
-#     artwork = random.choice(artworks) 
-#     print(f"Artwork: {artwork.painting_path}\n Emotion: {artwork.emotion}\n Explanation: {artwork.explanation}\n\n")

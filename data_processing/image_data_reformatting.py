@@ -5,6 +5,11 @@ import shutil
 parent_path = Path(__file__).parent.parent 
 from tensorflow import keras 
 
+"""
+NOTE: The purpose of this script is just to reformat the file structure of the wikiart dataset  
+before the data is processed. Additional processing is done in data_processing.py.
+"""
+
 # path: str = str(directory) + "/data/testwikiart" 
 wikiart_path: str = str(parent_path) + "/data/wikiart" 
 alphabet: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ" 
