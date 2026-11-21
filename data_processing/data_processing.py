@@ -2,6 +2,7 @@ import os
 from pathlib import Path 
 import random 
 import csv
+import re
 import keras 
 import numpy as np 
 import pandas 
@@ -63,11 +64,38 @@ def parse_artwork_data():
     return np.array(train), np.array(test)
 
 
+# def save_data(train, test): 
+    """
+    Saves the training and testing datasets to a .pkl file for later use. 
+    NOTE: this function is commented out due to memory usage issues. As is, it crashes the average computer 
+    due to excessive memory use. It is still included in case of future fixes but not usable in its current
+    state. 
+    """
+
+    # Now that all the data has been validated and is ready to be saved, we can process the images 
+    # and save their vector representations. It may take a bit of time: 
+    # count: int = 0 # TODO remove 
+    # for entry in train: 
+    #     print(f"{count}. Processing training image: {entry.painting_name}")
+    #     entry.painting = entry.process_image(entry.painting_path) 
+    #     count += 1
+    # for entry in test: 
+    #     print(f"{count}. Processing testing image: {entry.painting_name}")
+    #     entry.painting = entry.process_image(entry.painting_path)
+    #     count += 1
+
+    # Finally the training and testing datasets are saved to a .pkl file for later use: 
+    # with open(str(directory) + "/data/artemis_v0/processed_data_v0.pkl", "wb") as f: 
+    #     pickle.dump((train, test), f, protocol=pickle.HIGHEST_PROTOCOL) 
+
+
 class Artwork:
     """
     Each Artwork object represents a single artwork entry from the dataset, containing: 
     - painting_name: The name of the painting, without additional path data or file extentions. 
     - painting_path: The path to the image file of the artwork. 
+    - painting_vector: The vector representation of the artwork, not initialized in the constructor 
+      to save processing time. 
     - emotion: The name of the emotion associated with the artwork. 
     - explanation: The explanation of the emotion associated with the artwork. 
     - hash: A unique hash value for the artwork, generated from the painting name and a salt. 
@@ -80,7 +108,7 @@ class Artwork:
     resizes and normalizes it, and returns the processed image data as a NumPy array 
     suitable for model input. 
 
-    The processed image is not stored in the object in order to save memory. 
+    The processed image is not stored in the object in order to save memory and time. 
     """
 
     over_threshold: int = 0 # class variable to keep track of the number of artworks with hash > threshold 
@@ -90,6 +118,7 @@ class Artwork:
     def __init__(self, painting, emotion, explanation, hash):
         self.painting_name = painting 
         self.painting_path = self.get_image_path(painting) 
+        self.painting = None # placeholder for the vector representation of the artwork, to be initialized later 
         self.emotion = emotion
         self.explanation = explanation 
         self.hash = hash 
@@ -142,8 +171,9 @@ class Artwork:
     def process_image(self, image_path):
         """
         Takes in an image path, resizes and normalizes it, and returns the processed image data 
-        as a NumPy array suitable for model input. 
-        Usage: img_array = self.process_image(self.painting_path) 
+        as a NumPy array suitable for model input. The result of this function should be assigned to
+        the variable self.painting in the Artwork object: 
+        self.painting = self.process_image(self.painting_path) 
         """
 
         img = keras.utils.load_img(image_path, target_size=(image_dimensions, image_dimensions))
@@ -151,34 +181,36 @@ class Artwork:
         img_batch = np.expand_dims(img_array, axis=0) # adds a batch dimension to the image array 
         img_normalized = img_batch / 255.0 # normalizes pixel values to between [0, 1] 
         return img_normalized 
+
     
+def process_data(): 
+    """
+    Assembles the training and testing datasets, determines the split accuracy, validates that there 
+    are no overlapping artworks, returns everything in the form of two lists (train, test) to feed into the model. 
+    All artwork paths in the lists can be transfored into vectors using the process_image() method. 
+    """
+    verbose: bool = True 
 
-"""
-Assembles the training and testing datasets, determines the split accuracy, validates that there 
-are no overlapping artworks, and saves everything in a .h5 file for later use. 
-"""
-verbose: bool = True 
+    train, test = parse_artwork_data() 
+    print(f"Parsed {len(train)} artworks for training and {len(test)} for testing.") 
 
-train, test = parse_artwork_data() 
-print(f"Parsed {len(train)} artworks for training and {len(test)} for testing.") 
+    if verbose: 
+        print("Picking 20 random artworks from the training set\n") 
+        for x in range(20): 
+            artwork = random.choice(train) 
+            print(f"Artwork: {artwork.painting_path}\n Emotion: {artwork.emotion}\n Explanation: {artwork.explanation}\n Hash: {artwork.hash}\n\n") 
 
-if verbose: 
-    print("Picking 20 random artworks from the training set\n") 
-    for x in range(20): 
-        artwork = random.choice(train) 
-        print(f"Artwork: {artwork.painting_path}\n Emotion: {artwork.emotion}\n Explanation: {artwork.explanation}\n Hash: {artwork.hash}\n\n") 
+        print("Picking 20 random artworks from the test set\n") 
+        for x in range(20): 
+            artwork = random.choice(test) 
+            print(f"Artwork: {artwork.painting_path}\n Emotion: {artwork.emotion}\n Explanation: {artwork.explanation}\n Hash: {artwork.hash}\n\n") 
 
-    print("Picking 20 random artworks from the test set\n") 
-    for x in range(20): 
-        artwork = random.choice(test) 
-        print(f"Artwork: {artwork.painting_path}\n Emotion: {artwork.emotion}\n Explanation: {artwork.explanation}\n Hash: {artwork.hash}\n\n") 
+    Artwork.determine_split_accuracy() 
 
-Artwork.determine_split_accuracy() 
+    overlapping_artwork = Artwork.validate_artworks(train, test) 
+    if overlapping_artwork: 
+        print(f"Overlapping artworks: {overlapping_artwork}") 
+        os.error(f"{len(overlapping_artwork)} overlapping artworks found between training and testing datasets.") 
+    print("No overlapping artworks found between training and testing datasets.") 
 
-overlapping_artwork = Artwork.validate_artworks(train, test) 
-if overlapping_artwork: 
-    print(f"Overlapping artworks: {overlapping_artwork}") 
-    os.error(f"{len(overlapping_artwork)} overlapping artworks found between training and testing datasets.") 
-print("No overlapping artworks found between training and testing datasets.") 
-
-
+    return train, test  
