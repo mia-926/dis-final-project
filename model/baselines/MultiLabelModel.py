@@ -4,6 +4,9 @@ from tensorflow.keras.layers import Conv2D, MaxPooling2D, Dense, Flatten
 num_filters=8
 filter_size=(3,3)
 
+num_filters=8, 
+filter_size=3
+
 class MultiLabelModel(keras.Model):
     def __init__(self, num_classes, **kwargs):
             super().__init__(**kwargs)

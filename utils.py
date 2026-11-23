@@ -75,3 +75,25 @@ def trainModel(ModelClass, name, X, y, batch_size, epochs, num_classes, loss, me
     plotHistory(histories, name, metric)
     return scores
 
+def ensemblePredict(X, name, ModelClass, n_folds=5):
+    predictions = []
+
+    for fold in range(n_folds + 1):
+        model = keras.models.load_model(
+            f"saved_models/{name}/fold{fold + 1}.keras",
+            custom_objects={ModelClass.__name__: ModelClass},
+            compile=False
+        )
+        predictions.append(model.predict(X, verbose=0))
+
+    return np.mean(predictions, axis=0)
+
+
+def testPlot(name, allLabels, trueLabels, predictions):
+    plt.figure()
+
+    plt.title(f"{name}")
+    plt.xlabel("Epoch")
+    plt.ylabel(key)
+    plt.savefig(f"results/{name}{key}.png")
+    plt.show()
