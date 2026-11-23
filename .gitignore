@@ -213,3 +213,18 @@ pyrightconfig.json
 
 # wikiart Images 
 /data/wikiart/
+
+# Local datasets and generated training artifacts
+/data/testwikiart/
+/model/savedModels/
+/saved_models/
+/checkpoints/
+/logs/
+/runs/
+/wandb/
+*.keras
+*.h5
+*.hdf5
+/data/**/*.npy
+/data/**/*.npz
+/results/*.png

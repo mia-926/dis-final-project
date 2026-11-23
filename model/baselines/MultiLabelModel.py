@@ -2,8 +2,11 @@ import keras
 from tensorflow.keras.layers import Conv2D, MaxPooling2D, Dense, Flatten
 
 
+num_filters=8, 
+filter_size=3
+
 class MultiLabelModel(keras.Model):
-    def __init__(self, num_classes, num_filters=8, filter_size=3, **kwargs):
+    def __init__(self, num_classes, **kwargs):
             super().__init__(**kwargs)
 
             self.conv1 = Conv2D(
