@@ -15,7 +15,7 @@ def generateClassLabels(pieces, emotions):
     return (uniqueEmotions, uniquePieces, multiClassLabels, singleClassPieces, singleClassLabels)
 
 def initializeModel(ModelClass, num_classes, loss, metric):
-    model = ModelClass(ModelClass, num_classes)
+    model = ModelClass(num_classes)
 
     model.compile(
         optimizer="adam",
@@ -48,7 +48,7 @@ def trainModel(ModelClass, name, X, y, batch_size, epochs, num_classes, loss, me
     for foldNum, (trainID, valID) in enumerate(kfold.split(X)):
         keras.backend.clear_session()
 
-        model = ModelClass(num_classes, loss, metric)
+        model = initializeModel(ModelClass, num_classes, loss, metric)
 
         history = model.fit(
             X[trainID], y[trainID],
