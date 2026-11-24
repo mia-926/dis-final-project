@@ -25,7 +25,6 @@ class MultiLabelModel(keras.Model):
         
     def call(self, inputs, training=False):
         inputs = keras.ops.cast(inputs, "float32") / 255.0 
-        x = self.rescale(x)
         x = self.conv1(inputs)
         x = self.pool(x)
         x = self.flatten(x)
