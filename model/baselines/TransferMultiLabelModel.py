@@ -1,16 +1,14 @@
 import keras
 from tensorflow.keras.layers import Conv2D, MaxPooling2D, Dense, Flatten, Dropout
 
-num_filters=8
-filter_size=3
-
 class TransferMultiLabelModel(keras.Model):
     def __init__(self, num_classes, **kwargs):
             super().__init__(**kwargs)
-
+            self.num_classes = num_classes
             self.base_model = keras.applications.ResNet50(
                     weights="imagenet",
                     include_top=False,
+                    pooling="avg"
                 )
             self.base_model.trainable = False
             self.firstLayer = Dense(256, activation="relu")
@@ -22,9 +20,9 @@ class TransferMultiLabelModel(keras.Model):
         return config
         
     def call(self, inputs, training=False):
-        inputs = keras.ops.cast(inputs, "float32") / 255.0 
+        inputs = keras.applications.resnet50.preprocess_input(inputs)
         x = self.base_model(inputs, training=False)
-        x = self.firstLayer(inputs)
-        x = self.dropout(x)
+        x = self.firstLayer(x)
+        x = self.dropout(x, training=training)
         return self.outputLayer(x)
       
