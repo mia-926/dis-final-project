@@ -7,11 +7,14 @@ from data_processing.data_processing import process_data
 
 import numpy as np
 
+BATCHSIZE = 256
+EPOCHS = 20
+NFOLD = 5
 
 #trainingData, testingData = parse_artwork_data()
 #trainingData = parse_artwork_data()
 
-train, test = process_data()
+uniquePieces, train, test = process_data()
 
 emotions = sorted({a.emotion for a in train})
 emotion_to_id = {e: i for i, e in enumerate(emotions)}
@@ -27,10 +30,10 @@ y_test  = np.array([emotion_to_id[a.emotion] for a in test], dtype=np.int32)
 # img = art.process_image(art.painting_path)   # shape (1, 224, 224, 3)
 # print(art.emotion, art.explanation)
 
-pieces = np.array([artwork.painting for artwork in train])
+pieceIDs = np.array([artwork.painting for artwork in train])
 emotions = np.array([artwork.emotion for artwork in train])
 
-allLabels, multiClassData, multiClassLabels, singleClassData, singleClassLabels = generateClassLabels(pieces, emotions)
+allLabels, multiClassData, multiClassLabels, singleClassData, singleClassLabels = generateClassLabels(uniquePieces, pieceIDs, emotions)
 
 
 num_classes = len(allLabels)

@@ -3,11 +3,10 @@ from sklearn.model_selection import KFold
 from tensorflow import keras
 import matplotlib.pyplot as plt
 
-def generateClassLabels(pieces, emotions):
-    uniquePieces, pieceIndex = np.unique(pieces, return_inverse=True)
+def generateClassLabels(uniquePieces, pieceIDs, emotions):
     uniqueEmotions, emotionsID = np.unique(emotions, return_inverse=True)
     counts = np.zeros((len(uniquePieces), len(uniqueEmotions)))
-    np.add.at(counts, (pieceIndex, emotionsID), 1)  
+    np.add.at(counts, (pieceIDs, emotionsID), 1)  
     multiClassLabels = counts / counts.sum(axis=1, keepdims=True)
     singleClassPieces = uniquePieces[(counts == counts.max(axis=1, keepdims=True)).sum(axis=1) == 1]
     singleClassLabels = np.argmax(counts[(counts == counts.max(axis=1, keepdims=True)).sum(axis=1) == 1], axis=1)
@@ -39,7 +38,7 @@ def plotHistory(histories, name, metric):
         plt.savefig(f"results/{name}{key}.png")
         plt.show()
 
-def trainModel(ModelClass, name, X, y, batch_size, epochs, num_classes, loss, metric, nFolds):
+def trainModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classes, loss, metric, nFolds):
     kfold = KFold(n_splits=nFolds, shuffle=True, random_state=2026)
 
     histories = []
@@ -51,13 +50,13 @@ def trainModel(ModelClass, name, X, y, batch_size, epochs, num_classes, loss, me
         model = initializeModel(ModelClass, num_classes, loss, metric)
 
         history = model.fit(
-            X[trainID], y[trainID],
-            validation_data=(X[valID], y[valID]),
+            allPieces[X[trainID]], y[trainID],
+            validation_data=(allPieces[X[valID]], y[valID]),
             batch_size=batch_size,
             epochs=epochs
         )
         result = model.evaluate(
-            X[valID], y[valID],
+            allPieces[X[valID]], y[valID],
             verbose=0, return_dict=True
         )
 
