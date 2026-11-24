@@ -8,7 +8,7 @@ from data_processing.data_processing import process_data
 import numpy as np
 
 BATCHSIZE = 256
-EPOCHS = 3
+EPOCHS = 2
 NFOLD = 2
 
 #trainingData, testingData = parse_artwork_data()

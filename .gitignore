@@ -3,12 +3,13 @@
 
 *.crdownload
 *.zip
-
+unique_images_224_names
 ### macOS ###
 # General
 .DS_Store
 .AppleDouble
 .LSOverride
+*.pkl
 
 # Icon must end with two \r
 Icon

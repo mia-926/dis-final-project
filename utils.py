@@ -2,6 +2,7 @@ import numpy as np
 from sklearn.model_selection import KFold
 from tensorflow import keras
 import matplotlib.pyplot as plt
+import os 
 
 def generateClassLabels(pieceIDs, emotions):
     uniquePieceIDs, pieceIndex = np.unique(pieceIDs, return_inverse=True)
@@ -43,6 +44,8 @@ def plotHistory(histories, name, metric):
         plt.show()
 
 def trainModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classes, loss, metric, nFolds):
+    os.makedirs(f"model/savedModels/{name}", exist_ok=True)
+    os.makedirs("results", exist_ok=True)
     kfold = KFold(n_splits=nFolds, shuffle=True, random_state=2026)
 
     histories = []
@@ -81,9 +84,9 @@ def trainModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classe
 def ensemblePredict(X, name, ModelClass, n_folds=5):
     predictions = []
 
-    for fold in range(n_folds + 1):
+    for fold in range(n_folds):
         model = keras.models.load_model(
-            f"saved_models/{name}/fold{fold + 1}.keras",
+            f"model/savedModels/{name}/fold{fold + 1}.keras",
             custom_objects={ModelClass.__name__: ModelClass},
             compile=False
         )

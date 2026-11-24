@@ -14,6 +14,12 @@ directory = Path(__file__).parent.parent
 image_path: str = str(directory) + "/data/wikiart" 
 text_path: str = str(directory) + "/data/artemis_v0/artemis_dataset_release_v0.csv"
 
+image_dimensions: int = 224 
+# Cache for the unique image array, so images only get processed once:
+cache_dir = directory / "data" / "artemis_v0"
+images_cache_path = cache_dir / f"unique_images_{image_dimensions}.npy"
+names_cache_path = cache_dir / f"unique_images_{image_dimensions}_names.pkl"
+
 # The salt is used to randomize the hash values for artwork to ensure both test and train have 
 # all SMK artworks. This can be checked with the validate_artworks() function. If it returns false for 
 # either test or train, then the salt should be changed and the data should be reprocessed. Once it 
@@ -26,7 +32,7 @@ split: int = 0.8
 
 # The image_dimensions is the size of the images to be used for training and testing.
 # For example, an image_dimensions of 224 means the images will be resized to 224x224 pixels. 
-image_dimensions: int = 224 
+#image_dimensions: int = 224 
 
 
 def parse_artwork_data(): 
@@ -182,7 +188,77 @@ class Artwork:
         img_normalized = img_batch / 255.0 # normalizes pixel values to between [0, 1] 
         return img_normalized 
 
-    
+    def get_image(self, images):
+        """
+        Returns this artwork's image from the shared unique image array, normalized to [0, 1]
+        and with a batch dimension, in the same format process_image() returns.
+        """
+        return np.expand_dims(images[self.painting].astype(np.float32) / 255.0, axis=0)
+
+
+def assign_image_indices(train, test):
+    """
+    Builds a sorted list of unique painting names and gives each Artwork an image index
+    pointing into that list (and the matching row of the unique image array)
+    """
+    painting_names = sorted({artwork.painting_name for artwork in train} |
+                            {artwork.painting_name for artwork in test})
+    painting_to_index = {name: i for i, name in enumerate(painting_names)}
+
+    for artwork in train:
+        artwork.painting = painting_to_index[artwork.painting_name]
+    for artwork in test:
+        artwork.painting = painting_to_index[artwork.painting_name]
+
+    return painting_names
+
+
+def build_unique_images(painting_names):
+    """
+    Processes every unique painting once and writes the images to a .npy file on disk.
+    Images are stored as uint8 (0-255)
+    """
+    paths = [os.path.join(image_path, name[0].upper(), name + ".jpg") for name in painting_names]
+    missing = [p for p in paths if not os.path.exists(p)]
+    if missing:
+        raise FileNotFoundError(f"{len(missing)} images missing, e.g. {missing[:5]}")
+
+    partial_path = images_cache_path.with_suffix(".partial.npy")
+    images = np.lib.format.open_memmap(
+        partial_path, mode="w+", dtype=np.uint8,
+        shape=(len(painting_names), image_dimensions, image_dimensions, 3))
+
+    for i, path in enumerate(paths):
+        img = keras.utils.load_img(path, target_size=(image_dimensions, image_dimensions))
+        images[i] = np.asarray(img, dtype=np.uint8)
+        if i % 1000 == 0:
+            print(f"Processed {i}/{len(paths)} images")
+
+    images.flush()
+    del images
+    os.replace(partial_path, images_cache_path)
+
+    with open(names_cache_path, "wb") as f:
+        pickle.dump(painting_names, f)
+
+
+def load_unique_images(painting_names, rebuild=False):
+    """
+    Returns the unique image array building it the first time and 
+    loading it from disk after that. It loads as a read-only memory map,
+    so rows are only read from disk when you access them.
+    """
+    if not rebuild and images_cache_path.exists() and names_cache_path.exists():
+        with open(names_cache_path, "rb") as f:
+            cached_names = pickle.load(f)
+        if cached_names == painting_names:
+            print(f"Loading cached images from {images_cache_path}")
+            return np.load(images_cache_path, mmap_mode="r")
+        print("Cached images don't match the current dataset, rebuilding...")
+
+    build_unique_images(painting_names)
+    return np.load(images_cache_path, mmap_mode="r")
+
 def process_data(): 
     """
     Assembles the training and testing datasets, determines the split accuracy, validates that there 
@@ -213,4 +289,6 @@ def process_data():
         os.error(f"{len(overlapping_artwork)} overlapping artworks found between training and testing datasets.") 
     print("No overlapping artworks found between training and testing datasets.") 
 
-    return train, test  
+    painting_names = assign_image_indices(train, test)
+    images = load_unique_images(painting_names)
+    return train, test, images
