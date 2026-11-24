@@ -33,7 +33,7 @@ y_test  = np.array([emotion_to_id[a.emotion] for a in test], dtype=np.int32)
 pieceIDs = np.array([artwork.painting for artwork in train])
 emotions = np.array([artwork.emotion for artwork in train])
 
-allLabels, multiClassData, multiClassLabels, singleClassData, singleClassLabels = generateClassLabels(uniquePieces, pieceIDs, emotions)
+allLabels, multiClassData, multiClassLabels, singleClassData, singleClassLabels = generateClassLabels(pieceIDs, emotions)
 
 
 num_classes = len(allLabels)

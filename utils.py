@@ -3,15 +3,19 @@ from sklearn.model_selection import KFold
 from tensorflow import keras
 import matplotlib.pyplot as plt
 
-def generateClassLabels(uniquePieces, pieceIDs, emotions):
+def generateClassLabels(pieceIDs, emotions):
+    uniquePieceIDs, pieceIndex = np.unique(pieceIDs, return_inverse=True)
     uniqueEmotions, emotionsID = np.unique(emotions, return_inverse=True)
-    counts = np.zeros((len(uniquePieces), len(uniqueEmotions)))
-    np.add.at(counts, (pieceIDs, emotionsID), 1)  
+
+    counts = np.zeros((len(uniquePieceIDs), len(uniqueEmotions)))
+    np.add.at(counts, (pieceIndex, emotionsID), 1)
+
     multiClassLabels = counts / counts.sum(axis=1, keepdims=True)
-    singleClassPieces = (counts == counts.max(axis=1, keepdims=True)).sum(axis=1) == 1
-    singleClassLabels = np.argmax(counts[(counts == counts.max(axis=1, keepdims=True)).sum(axis=1) == 1], axis=1)
-    multiClassPieces = range(len(uniquePieces))
-    return (uniqueEmotions, multiClassPieces, multiClassLabels, singleClassPieces, singleClassLabels)
+
+    singleClassPieces = np.where((counts == counts.max(axis=1, keepdims=True)).sum(axis=1) == 1)[0]
+    singleClassLabels = np.argmax(counts[singleClassPieces], axis=1)
+
+    return uniqueEmotions, uniquePieceIDs, multiClassLabels, singleClassPieces, singleClassLabels
 
 def initializeModel(ModelClass, num_classes, loss, metric):
     model = ModelClass(num_classes)
