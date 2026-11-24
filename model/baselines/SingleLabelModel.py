@@ -15,9 +15,9 @@ class SingleLabelModel(keras.Model):
                 kernel_size=filter_size,
                 activation="relu"
             )
-            self.pool = layers.MaxPooling2D(pool_size=2)
-            self.flatten = layers.Flatten()
-            self.output_layer = layers.Dense(num_classes, activation="softmax")
+            self.pool = MaxPooling2D(pool_size=2)
+            self.flatten = Flatten()
+            self.output_layer = Dense(num_classes, activation="softmax")
         
     def call(self, inputs, training=False):
         x = self.conv1(inputs)

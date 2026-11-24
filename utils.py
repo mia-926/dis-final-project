@@ -8,10 +8,10 @@ def generateClassLabels(uniquePieces, pieceIDs, emotions):
     counts = np.zeros((len(uniquePieces), len(uniqueEmotions)))
     np.add.at(counts, (pieceIDs, emotionsID), 1)  
     multiClassLabels = counts / counts.sum(axis=1, keepdims=True)
-    singleClassPieces = uniquePieces[(counts == counts.max(axis=1, keepdims=True)).sum(axis=1) == 1]
+    singleClassPieces = (counts == counts.max(axis=1, keepdims=True)).sum(axis=1) == 1
     singleClassLabels = np.argmax(counts[(counts == counts.max(axis=1, keepdims=True)).sum(axis=1) == 1], axis=1)
-
-    return (uniqueEmotions, uniquePieces, multiClassLabels, singleClassPieces, singleClassLabels)
+    multiClassPieces = range(len(uniquePieces))
+    return (uniqueEmotions, multiClassPieces, multiClassLabels, singleClassPieces, singleClassLabels)
 
 def initializeModel(ModelClass, num_classes, loss, metric):
     model = ModelClass(num_classes)
