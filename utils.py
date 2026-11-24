@@ -1,5 +1,5 @@
 import numpy as np
-from sklearn.model_selection import KFold
+from sklearn.model_selection import KFold, train_test_split
 from tensorflow import keras
 import matplotlib.pyplot as plt
 import os 
@@ -46,12 +46,19 @@ def plotHistory(histories, name, metric):
 def trainModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classes, loss, metric, nFolds):
     os.makedirs(f"model/savedModels/{name}", exist_ok=True)
     os.makedirs("results", exist_ok=True)
-    kfold = KFold(n_splits=nFolds, shuffle=True, random_state=2026)
+    #kfold = KFold(n_splits=nFolds, shuffle=True, random_state=2026)
+
+    if nFolds == 1:
+        trainID, valID = train_test_split(np.arange(len(X)), test_size=0.2, random_state=2026)
+        splits = [(trainID, valID)]
+    else:
+        splits = KFold(n_splits=nFolds, shuffle=True, random_state=2026).split(X)
 
     histories = []
     scores = []
+    predictions = np.full((len(X), num_classes), np.nan) 
     
-    for foldNum, (trainID, valID) in enumerate(kfold.split(X)):
+    for foldNum, (trainID, valID) in enumerate(splits):
         keras.backend.clear_session()
 
         model = initializeModel(ModelClass, num_classes, loss, metric)
@@ -67,11 +74,12 @@ def trainModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classe
             verbose=0, return_dict=True
         )
 
+        predictions[valID] = model.predict(allPieces[X[valID]], verbose=0)
+
         histories.append(history.history)
         scores.append([result["loss"], result[metric]])
-
         model.save(f"model/savedModels/{name}/fold{foldNum + 1}.keras")
-
+    np.savez(f"results/{name}_predictions.npz", pieces=X, predictions=predictions)
     scores = np.array(scores)
 
     print(f"{name} validation sesults:")
@@ -80,6 +88,7 @@ def trainModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classe
 
     plotHistory(histories, name, metric)
     return scores
+
 
 def ensemblePredict(X, name, ModelClass, n_folds=5):
     predictions = []
@@ -97,7 +106,7 @@ def ensemblePredict(X, name, ModelClass, n_folds=5):
 
 def testPlot(name, allLabels, trueLabels, predictions):
     plt.figure()
-
+    plt.legend()
     plt.title(f"{name}")
     plt.xlabel("Epoch")
     plt.ylabel(key)
