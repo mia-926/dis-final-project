@@ -26,8 +26,9 @@ def generateClassLabels(pieceIDs, emotions):
         singleClassLabels
     )
 
-def initializeModel(ModelClass, num_classes, loss, metric, lr):
-    model = ModelClass(num_classes)
+def initializeModel(ModelClass, num_classes, loss, metric, lr, *, modelArgs=None):
+    """Construct and compile a model with optional constructor arguments."""
+    model = ModelClass(num_classes, **(modelArgs or {}))
 
 
     model.compile(
@@ -75,7 +76,7 @@ class ImageBatches(keras.utils.Sequence):
             np.random.shuffle(self.indices)
 
 
-def trainModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classes, loss, metric, nFolds, lr):
+def trainModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classes, loss, metric, nFolds, lr, *, modelArgs=None):
     os.makedirs(f"model/savedModels/{name}", exist_ok=True)
     os.makedirs("results", exist_ok=True)
     #kfold = KFold(n_splits=nFolds, shuffle=True, random_state=2026)
@@ -93,7 +94,7 @@ def trainModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classe
     for foldNum, (trainID, valID) in enumerate(splits):
         keras.backend.clear_session()
 
-        model = initializeModel(ModelClass, num_classes, loss, metric, lr)
+        model = initializeModel(ModelClass, num_classes, loss, metric, lr, modelArgs=modelArgs)
         trainData = ImageBatches(allPieces, X, y, trainID, batch_size, shuffle=True)
         valData = ImageBatches(allPieces, X, y, valID, batch_size)
 
@@ -186,7 +187,7 @@ class LatentImageBatches(keras.utils.Sequence):
             np.random.shuffle(self.indices)
 
 
-def trainLatentModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classes, loss, metric, nFolds, lr):
+def trainLatentModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classes, loss, metric, nFolds, lr, *, modelArgs=None):
     os.makedirs(f"model/savedModels/{name}", exist_ok=True)
     os.makedirs("results", exist_ok=True)
     #kfold = KFold(n_splits=nFolds, shuffle=True, random_state=2026)
@@ -204,7 +205,7 @@ def trainLatentModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_
     for foldNum, (trainID, valID) in enumerate(splits):
         keras.backend.clear_session()
 
-        model = initializeModel(ModelClass, num_classes, loss, metric, lr)
+        model = initializeModel(ModelClass, num_classes, loss, metric, lr, modelArgs=modelArgs)
         trainData = ImageBatches(allPieces, X, y, trainID, batch_size, shuffle=True)
         valData = ImageBatches(allPieces, X, y, valID, batch_size)
 
