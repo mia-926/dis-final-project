@@ -10,6 +10,8 @@ unique_images_224_names
 .AppleDouble
 .LSOverride
 *.pkl
+*.npy
+*.npz
 
 # Icon must end with two \r
 Icon
