@@ -20,6 +20,7 @@ class TransferMultiLabelModel(keras.Model):
         return config
         
     def call(self, inputs, training=False):
+        inputs = keras.ops.cast(inputs, "float32")
         inputs = keras.applications.resnet50.preprocess_input(inputs)
         x = self.base_model(inputs, training=False)
         x = self.firstLayer(x)

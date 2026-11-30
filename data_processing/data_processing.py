@@ -266,8 +266,22 @@ def process_data():
     All artwork paths in the lists can be transfored into vectors using the process_image() method. 
     """
     verbose: bool = True 
+    train, test = parse_artwork_data()
 
-    train, test = parse_artwork_data() 
+    paths = {artwork.painting_path for data in (train, test) for artwork in data}
+    missing = {path for path in paths if not os.path.exists(path)}
+    if missing:
+        print(f"Skipping {len(missing)} missing images, e.g. {sorted(missing)[:5]}")
+
+    train = np.array([artwork for artwork in train 
+                    if artwork.painting_path not in missing])
+
+    test = np.array([artwork for artwork in test 
+                    if artwork.painting_path not in missing])
+
+    if len(train) == 0 or len(test) == 0:
+        raise ValueError("No images left in the training or testing set. Check the dataset paths.")
+    
     print(f"Parsed {len(train)} artworks for training and {len(test)} for testing.") 
 
     if verbose: 
