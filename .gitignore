@@ -217,6 +217,7 @@ pyrightconfig.json
 
 # Local datasets and generated training artifacts
 /data/testwikiart/
+/data/smk_art/smk_all_da.json
 /model/savedModels/
 /saved_models/
 /checkpoints/
