@@ -1,4 +1,4 @@
-from data_processing.data_processing import parse_artwork_data
+from data_processing.wikiart_processing import parse_artwork_data
 from model.baselines.MultiLabelModel import MultiLabelModel
 from model.baselines.SingleLabelModel import SingleLabelModel
 from utils import ensemblePredict

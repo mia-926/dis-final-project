@@ -8,9 +8,10 @@ import numpy as np
 import pandas 
 import hashlib 
 import pickle 
+import json 
 
 # The salt is used to randomize the hash values for artwork to ensure both test and train have 
-# all SMK artworks. This can be checked with the validate_artworks() function. If it returns false for 
+# all Wikiart artworks. This can be checked with the validate_artworks() function. If it returns false for 
 # either test or train, then the salt should be changed and the data should be reprocessed. Once it 
 # returns true for both test and train, the salt should be kept constant for all future processing.
 SALT: str = "a" 
@@ -35,6 +36,39 @@ images_cache_path = cache_dir / f"unique_images_{IMAGE_DIMENSIONS}.npy"
 names_cache_path = cache_dir / f"unique_images_{IMAGE_DIMENSIONS}_names.pkl"
 
 
+def parse_wikiart_json(painting):
+    """
+    Given painting in the format:
+    "artist-name_painting-name-year",
+    Returns a JSON formatted string: 
+    "{"title": "Painting name", "artist": "Artist name", "year_of_creation": "year"}"
+    """
+
+    painting_parts = painting.split("_") 
+    artist = painting_parts[0].replace("-", " ").upper() # gets the artist  
+    remaining = painting_parts[1].split("-")
+    title = " ".join(remaining[:-1]).upper() 
+    year = remaining[-1] 
+
+    # Additional checking to make sure the year is actually included and formatted correctly: 
+    if year[0].isalpha():
+        title += " " + year.upper() # adds the first letter of the year to the title name if it is a letter (if no date was given, the last part of the string is actually still part of the painting title and should be included) 
+        year = ""
+        
+    for i in range(len(year)): 
+        if not year[i].isdigit(): 
+            year = year[:i] # truncates the year at the first non-digit character, which deals with cases such as 1909(1) or cases where the last 
+            break
+
+    record = {
+        "title": title,
+        "artist": artist,
+        "year_of_creation": year,
+    }
+
+    return record
+
+
 def parse_artwork_data(): 
     """
     Parses the artwork data from the CSV file and returns two lists of Artwork objects as a tuple, 
@@ -47,16 +81,23 @@ def parse_artwork_data():
     For the purpose of this project, we are concerned with painting, emotion, and utterance. 
     """
 
+    OUTPUT = "data/comparisons/wikiart_trimmed.json"
+    offset = 0 
+    written = 0 
+    seen = set() # # keeps track of seen artworks and avoids duplicates 
     train = []
     test = []
-    with open(text_path, "r", newline="", encoding="utf-8") as artemis_dataset:
+
+    with open(text_path, "r", newline="", encoding="utf-8") as artemis_dataset, open(OUTPUT, "w", encoding="utf-8") as wikiart_trimmed: 
         reader = csv.reader(artemis_dataset) # using CSV reader to handle potential commas in the explanation column
         next(artemis_dataset) # skips header 
+        wikiart_trimmed.write("[\n")
 
         for line_number, parts in enumerate(reader, start=2):
             if len(parts) != 5: # each line should have 5 columns
                 raise ValueError(f"Line {line_number} has unexpected number of columns: {len(parts)}. Expected 5 columns.")
-            
+
+            # 1. Appends relevant artwork data to the train and test lists: 
             painting = parts[1]
             emotion = parts[2]
             explanation = parts[3]
@@ -66,7 +107,20 @@ def parse_artwork_data():
                 test.append(Artwork(painting, emotion, explanation, normalized_hash))
             else:
                 train.append(Artwork(painting, emotion, explanation, normalized_hash))
-            
+
+            # 2. Processes and writes the relevant data to the JSON file for comparison with SMK data: 
+            entry = parse_wikiart_json(painting) 
+
+            str_record = entry["title"] if entry["title"] is not None else "" + entry["artist"] if entry["artist"] is not None else "" + entry["year_of_creation"] if entry["year_of_creation"] is not None else ""
+            if str_record not in seen:
+                if written:
+                    wikiart_trimmed.write(",\n")
+                seen.add(str_record)
+                json.dump(entry, wikiart_trimmed, ensure_ascii=False)
+                written += 1
+
+        wikiart_trimmed.write("\n]\n")
+
     return np.array(train), np.array(test)
 
 
@@ -139,6 +193,7 @@ class Artwork:
         Prints the expected and actual values for the number of entries selected as training vs. test data.
         Used for validation and debugging purposes. 
         """
+
         training_data_expected = int(Artwork.total_entries * SPLIT)
         test_data_expected = Artwork.total_entries - training_data_expected
         training_data_actual = Artwork.total_entries - Artwork.over_threshold
@@ -170,6 +225,7 @@ class Artwork:
         """
         Returns the path to the image file of the artwork. 
         """
+
         subdirectory = painting[0].upper()  # gets the first letter of the painting name 
         return os.path.join(image_path, subdirectory, painting + ".jpg") 
     
@@ -193,6 +249,7 @@ class Artwork:
         Returns this artwork's image from the shared unique image array, normalized to [0, 1]
         and with a batch dimension, in the same format process_image() returns.
         """
+
         return np.expand_dims(images[self.painting].astype(np.float32) / 255.0, axis=0)
 
 
@@ -201,6 +258,7 @@ def assign_image_indices(train, test):
     Builds a sorted list of unique painting names and gives each Artwork an image index
     pointing into that list (and the matching row of the unique image array)
     """
+
     painting_names = sorted({artwork.painting_name for artwork in train} |
                             {artwork.painting_name for artwork in test})
     painting_to_index = {name: i for i, name in enumerate(painting_names)}
@@ -218,6 +276,7 @@ def build_unique_images(painting_names):
     Processes every unique painting once and writes the images to a .npy file on disk.
     Images are stored as uint8 (0-255)
     """
+
     paths = [os.path.join(image_path, name[0].upper(), name + ".jpg") for name in painting_names]
     missing = [p for p in paths if not os.path.exists(p)]
     if missing:
@@ -248,6 +307,7 @@ def load_unique_images(painting_names, rebuild=False):
     loading it from disk after that. It loads as a read-only memory map,
     so rows are only read from disk when you access them.
     """
+
     if not rebuild and images_cache_path.exists() and names_cache_path.exists():
         with open(names_cache_path, "rb") as f:
             cached_names = pickle.load(f)
@@ -266,6 +326,7 @@ def process_data():
     are no overlapping artworks, returns everything in the form of two lists (train, test) to feed into the model. 
     All artwork paths in the lists can be transfored into vectors using the process_image() method. 
     """
+
     verbose: bool = True 
 
     train, test = parse_artwork_data() 
