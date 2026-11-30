@@ -1,5 +1,5 @@
 import keras
-from tensorflow.keras.layers import Conv2D, MaxPooling2D, Dense, Flatten, Dropout
+from tensorflow.keras.layers import Conv2D, MaxPooling2D, Dense, Flatten, Dropout, UnitNormalization
 from tensorflow.keras.models import Sequential
 from tensorflow.keras.utils import to_categorical
 
@@ -18,18 +18,21 @@ class ImageEncoder(keras.Model):
             self.base_model.trainable = False
             self.firstLayer = Dense(256, activation="relu")
             self.dropout = Dropout(0.3)
-            self.outputLayer = Dense(latentSpaceDimension, activation="softmax")
+            self.outputLayer = Dense(latentSpaceDimension)
+            self.normalize = UnitNormalization(axis=-1)
     def get_config(self):
         config = super().get_config()
         config.update({"num_classes": self.latentSpaceDimension})
         return config
         
     def call(self, inputs, training=False):
-        inputs = keras.applications.resnet50.preprocess_input(inputs)
+        x = keras.ops.cast(inputs, "float32")
+        x = keras.applications.resnet50.preprocess_input(x)
         x = self.base_model(inputs, training=False)
         x = self.firstLayer(x)
         x = self.dropout(x, training=training)
-        return self.outputLayer(x)
+        x = self.outputLayer(x)
+        return self.normalize(x)
 
 class TextEncoder(keras.Model):
     def __init__(self, latentSpaceDimension, **kwargs):
@@ -42,6 +45,7 @@ class TextEncoder(keras.Model):
             self.firstLayer = Dense(256, activation="relu")
             self.dropout = Dropout(0.3)
             self.outputLayer = Dense(latentSpaceDimension, activation="softmax")
+            self.normalize = UnitNormalization(axis=-1)
     def get_config(self):
         config = super().get_config()
         config.update({"latentSpaceDimension": self.latentSpaceDimension})
@@ -49,9 +53,10 @@ class TextEncoder(keras.Model):
         
     def call(self, inputs, training=False):
         x = self.base_model(inputs, training=False)
-        x = self.firstLayer(inputs)
+        x = self.firstLayer(x)
         x = self.dropout(x, training=training)
-        return self.outputLayer(x)
+        x = self.outputLayer(x)
+        return self.normalize(x)
     
 class latentSpaceModel(keras.Model):
     def __init__(self, latentSpaceDimension, **kwargs):
@@ -64,8 +69,12 @@ class latentSpaceModel(keras.Model):
         config.update({"latentSpaceDimension": self.latentSpaceDimension})
         return config
         
-    def call(self, imageInputs, textInputs, training=False):
-        imageVector = self.imageEncoder(imageInputs)
-        textVector = self.textEncoder(textInputs)
-        
-        return 
+    def call(self, inputs, training=False):
+        imageInputs, textInputs = inputs
+        imageVector = self.imageEncoder(
+            imageInputs, training=training
+        )
+        textVector = self.textEncoder(
+            textInputs, training=training
+        )
+        return imageVector, textVector
