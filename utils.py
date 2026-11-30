@@ -161,3 +161,91 @@ def testPlot(name, allLabels, trueLabels, predictions):
     plt.ylabel(key)
     plt.savefig(f"results/{name}{key}.png")
     #plt.show()
+
+
+class LatentImageBatches(keras.utils.Sequence):
+    def __init__(self, allPieces, X, y, indices, batch_size, shuffle=False):
+        super().__init__()
+        self.allPieces = allPieces
+        self.X = X
+        self.y = y
+        self.indices = indices.copy()
+        self.batch_size = batch_size
+        self.shuffle = shuffle
+        self.on_epoch_end()
+
+    def __len__(self):
+        return (len(self.indices) + self.batch_size - 1) // self.batch_size
+
+    def __getitem__(self, batchNum):
+        batchID = self.indices[batchNum * self.batch_size:(batchNum + 1) * self.batch_size]
+        return self.allPieces[self.X[batchID]], self.y[batchID]
+
+    def on_epoch_end(self):
+        if self.shuffle:
+            np.random.shuffle(self.indices)
+
+
+def trainLatentModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classes, loss, metric, nFolds, lr):
+    os.makedirs(f"model/savedModels/{name}", exist_ok=True)
+    os.makedirs("results", exist_ok=True)
+    #kfold = KFold(n_splits=nFolds, shuffle=True, random_state=2026)
+
+    if nFolds == 1:
+        trainID, valID = train_test_split(np.arange(len(X)), test_size=0.2, random_state=2026)
+        splits = [(trainID, valID)]
+    else:
+        splits = KFold(n_splits=nFolds, shuffle=True, random_state=2026).split(X)
+
+    histories = []
+    scores = []
+    predictions = np.full((len(X), num_classes), np.nan) 
+    
+    for foldNum, (trainID, valID) in enumerate(splits):
+        keras.backend.clear_session()
+
+        model = initializeModel(ModelClass, num_classes, loss, metric, lr)
+        trainData = ImageBatches(allPieces, X, y, trainID, batch_size, shuffle=True)
+        valData = ImageBatches(allPieces, X, y, valID, batch_size)
+
+        history = model.fit(
+            trainData,
+            validation_data=valData,
+            shuffle=False,
+            epochs=epochs,
+            callbacks=[
+                keras.callbacks.EarlyStopping(
+                    monitor="val_loss",
+                    patience=3,
+                    restore_best_weights=True,
+                    verbose=1
+                )
+            ]
+        )
+        result = model.evaluate(
+            valData,
+            verbose=0, return_dict=True
+        )
+
+        predictions[valID] = model.predict(valData, verbose=0)
+
+        histories.append(history.history)
+        scores.append([result["loss"], result[metric]])
+        model.save(f"model/savedModels/{name}/fold{foldNum + 1}.keras")
+
+        with open(f"results/{name}_history.pkl", "wb") as f:
+            pickle.dump(histories, f)
+
+        np.save(f"results/{name}_scores.npy", np.array(scores))
+        np.save(f"results/{name}_predictions.npy", predictions)
+
+    np.savez(f"results/{name}_predictions.npz", pieces=X, predictions=predictions)
+    scores = np.array(scores)
+
+    print(f"{name} validation results:")
+    print(f"Loss: {scores[:, 0].mean()} +/- {scores[:, 0].std()}")
+    print(f"Accuracy: {scores[:, 1].mean()} +/- {scores[:, 1].std()}")
+
+    plotHistory(histories, name, metric)
+    return scores
+
