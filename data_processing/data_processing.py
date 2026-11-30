@@ -9,30 +9,30 @@ import pandas
 import hashlib 
 import pickle 
 
-# Path data (do not change): 
-directory = Path(__file__).parent.parent 
-image_path: str = str(directory) + "/data/wikiart" 
-text_path: str = str(directory) + "/data/artemis_v0/artemis_dataset_release_v0.csv"
-
-image_dimensions: int = 224 
-# Cache for the unique image array, so images only get processed once:
-cache_dir = directory / "data" / "artemis_v0"
-images_cache_path = cache_dir / f"unique_images_{image_dimensions}.npy"
-names_cache_path = cache_dir / f"unique_images_{image_dimensions}_names.pkl"
-
 # The salt is used to randomize the hash values for artwork to ensure both test and train have 
 # all SMK artworks. This can be checked with the validate_artworks() function. If it returns false for 
 # either test or train, then the salt should be changed and the data should be reprocessed. Once it 
 # returns true for both test and train, the salt should be kept constant for all future processing.
-salt: str = "a" 
+SALT: str = "a" 
 
 # The split is the percentage of data to be used for training, where the rest is used for testing. 
 # For example, a split of 0.8 means 80% of the data is used for training and 20% is used for testing. 
-split: int = 0.8 
+SPLIT: int = 0.8 
 
 # The image_dimensions is the size of the images to be used for training and testing.
 # For example, an image_dimensions of 224 means the images will be resized to 224x224 pixels. 
 #image_dimensions: int = 224 
+IMAGE_DIMENSIONS: int = 224 
+
+# Path data (do not change): 
+DIRECTORY = Path(__file__).parent.parent 
+image_path: str = str(DIRECTORY) + "/data/wikiart" 
+text_path: str = str(DIRECTORY) + "/data/artemis_v0/artemis_dataset_release_v0.csv"
+
+# Cache for the unique image array, so images only get processed once:
+cache_dir = DIRECTORY / "data" / "artemis_v0"
+images_cache_path = cache_dir / f"unique_images_{IMAGE_DIMENSIONS}.npy"
+names_cache_path = cache_dir / f"unique_images_{IMAGE_DIMENSIONS}_names.pkl"
 
 
 def parse_artwork_data(): 
@@ -60,9 +60,9 @@ def parse_artwork_data():
             painting = parts[1]
             emotion = parts[2]
             explanation = parts[3]
-            hash = hashlib.md5((painting + salt).encode('utf-8')).hexdigest() # creates a unique hash for each artwork that is consistent across runs 
+            hash = hashlib.md5((painting + SALT).encode('utf-8')).hexdigest() # creates a unique hash for each artwork that is consistent across runs 
             normalized_hash = int(hash, 16) / (1 << 128) 
-            if normalized_hash > split: 
+            if normalized_hash > SPLIT: 
                 test.append(Artwork(painting, emotion, explanation, normalized_hash))
             else:
                 train.append(Artwork(painting, emotion, explanation, normalized_hash))
@@ -129,7 +129,7 @@ class Artwork:
         self.explanation = explanation 
         self.hash = hash 
         Artwork.total_entries += 1 
-        if self.hash > split: 
+        if self.hash > SPLIT: 
             Artwork.over_threshold += 1 
 
 
@@ -139,7 +139,7 @@ class Artwork:
         Prints the expected and actual values for the number of entries selected as training vs. test data.
         Used for validation and debugging purposes. 
         """
-        training_data_expected = int(Artwork.total_entries * split)
+        training_data_expected = int(Artwork.total_entries * SPLIT)
         test_data_expected = Artwork.total_entries - training_data_expected
         training_data_actual = Artwork.total_entries - Artwork.over_threshold
         test_data_actual = Artwork.over_threshold
@@ -147,7 +147,7 @@ class Artwork:
         test_data_percentage = (test_data_actual / Artwork.total_entries) * 100
 
         print(f"Total entries processed: {Artwork.total_entries}\n")
-        print(f"Expected split: {split * 100:.2f}% training, {(1 - split) * 100:.2f}% test") 
+        print(f"Expected split: {SPLIT * 100:.2f}% training, {(1 - SPLIT) * 100:.2f}% test") 
         print(f"(Expected: {training_data_expected} training, {test_data_expected} test)\n")
         print(f"Actual split: {training_data_percentage:.2f}% training, {test_data_percentage:.2f}% test")
         print(f"(Actual: {training_data_actual} training, {test_data_actual} test)\n") 
@@ -182,7 +182,7 @@ class Artwork:
         self.painting = self.process_image(self.painting_path) 
         """
 
-        img = keras.utils.load_img(image_path, target_size=(image_dimensions, image_dimensions))
+        img = keras.utils.load_img(image_path, target_size=(IMAGE_DIMENSIONS, IMAGE_DIMENSIONS))
         img_array = keras.utils.img_to_array(img)
         img_batch = np.expand_dims(img_array, axis=0) # adds a batch dimension to the image array 
         img_normalized = img_batch / 255.0 # normalizes pixel values to between [0, 1] 
@@ -226,10 +226,10 @@ def build_unique_images(painting_names):
     partial_path = images_cache_path.with_suffix(".partial.npy")
     images = np.lib.format.open_memmap(
         partial_path, mode="w+", dtype=np.uint8,
-        shape=(len(painting_names), image_dimensions, image_dimensions, 3))
+        shape=(len(painting_names), IMAGE_DIMENSIONS, IMAGE_DIMENSIONS, 3))
 
     for i, path in enumerate(paths):
-        img = keras.utils.load_img(path, target_size=(image_dimensions, image_dimensions))
+        img = keras.utils.load_img(path, target_size=(IMAGE_DIMENSIONS, IMAGE_DIMENSIONS))
         images[i] = np.asarray(img, dtype=np.uint8)
         if i % 1000 == 0:
             print(f"Processed {i}/{len(paths)} images")
@@ -258,6 +258,7 @@ def load_unique_images(painting_names, rebuild=False):
 
     build_unique_images(painting_names)
     return np.load(images_cache_path, mmap_mode="r")
+
 
 def process_data(): 
     """

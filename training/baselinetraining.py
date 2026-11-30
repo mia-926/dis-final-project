@@ -27,4 +27,4 @@ num_classes = len(allLabels)
 
 singleClassBaselineScores = trainModel(SingleLabelModel, "SingleClassBaseline", uniquePieces, singleClassData, singleClassLabels, BATCHSIZE, EPOCHS, num_classes,"sparse_categorical_crossentropy","sparse_categorical_accuracy", NFOLD)
 
-#multiClassBaselineScores = trainModel(MultiLabelModel, "MultiClassBaseline", uniquePieces, multiClassData, multiClassLabels, BATCHSIZE, EPOCHS, num_classes,"categorical_crossentropy","categorical_accuracy", NFOLD)
+multiClassBaselineScores = trainModel(MultiLabelModel, "MultiClassBaseline", uniquePieces, multiClassData, multiClassLabels, BATCHSIZE, EPOCHS, num_classes,"categorical_crossentropy","categorical_accuracy", NFOLD)
