@@ -8,6 +8,7 @@ from collections import defaultdict
 SMK_FILE = "data/comparisons/smk_trimmed.json"
 WIKIART_FILE = "data/comparisons/wikiart_trimmed.json"
 OUTPUT_FILE = "data/comparisons/match_confidence.json"
+CONFIDENCE_THRESHOLD = 4 # change here to adjust the threshold for what is considered a match and recorded in the output file 
 
 
 # A few easy Danish—English translations: 
@@ -181,7 +182,7 @@ def compare_files(smk_path, wikiart_path):
 
         # One row for every artwork in the second file:
         # [title, artist, year, confidence]
-        if confidence > 3:
+        if confidence >= CONFIDENCE_THRESHOLD: # only includes matches with confidence equal to or greater than the threshold 
             results.append([
                 artwork.get("title", ""),
                 artwork.get("artist", ""),
