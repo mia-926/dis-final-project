@@ -362,7 +362,7 @@ def process_data():
     overlapping_artwork = Artwork.validate_artworks(train, test) 
     if overlapping_artwork: 
         print(f"Overlapping artworks: {overlapping_artwork}") 
-        os.error(f"{len(overlapping_artwork)} overlapping artworks found between training and testing datasets.") 
+        raise ValueError(f"{len(overlapping_artwork)} overlapping artworks found between training and testing datasets.")
     print("No overlapping artworks found between training and testing datasets.") 
 
     painting_names = assign_image_indices(train, test)
