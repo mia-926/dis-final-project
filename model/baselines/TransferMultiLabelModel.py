@@ -17,7 +17,7 @@ class TransferMultiLabelModel(keras.Model):
                 pooling="avg"
             )
             self.base_model.trainable = False
-            self.firstLayer = Dense(256, activation="relu")
+            self.firstLayer = Dense(256)
             self.dropout = Dropout(0.3)
             self.outputLayer = Dense(num_classes, activation="softmax")
     def get_config(self):
@@ -32,7 +32,7 @@ class TransferMultiLabelModel(keras.Model):
         x = keras.ops.cast(inputs, "float32")
         x = keras.applications.resnet.preprocess_input(x)
         x = self.base_model(x, training=False)
-        x = self.firstLayer(x)
+        x = keras.ops.maximum(self.firstLayer(x), 0)
         x = self.dropout(x, training=training)
         return self.outputLayer(x)
       
