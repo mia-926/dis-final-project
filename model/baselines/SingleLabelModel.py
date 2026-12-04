@@ -6,6 +6,11 @@ from tensorflow.keras.utils import to_categorical
 num_filters=8
 filter_size=(3,3)
 
+def projectionRelu(inputs):
+    # Avoid TF-Metal dropping the fused Dense ReLU in graph mode.
+    return keras.ops.maximum(inputs, 0)
+
+
 class SingleLabelModel(keras.Model):
     def __init__(self, num_classes, **kwargs):
             super().__init__(**kwargs)
@@ -13,7 +18,7 @@ class SingleLabelModel(keras.Model):
             self.conv1 = Conv2D(
                 filters=num_filters,
                 kernel_size=filter_size,
-                activation="relu"
+                activation=projectionRelu
             )
             self.pool = MaxPooling2D(pool_size=2)
             self.flatten = Flatten()
@@ -30,4 +35,3 @@ class SingleLabelModel(keras.Model):
         x = self.pool(x)
         x = self.flatten(x)
         return self.output_layer(x)
-      

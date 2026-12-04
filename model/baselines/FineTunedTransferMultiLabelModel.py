@@ -8,10 +8,15 @@ NAME = "FineTunedTransferClassBaseline_v0_v2"
 CHECKPOINT = Path("model/savedModels") / SOURCE / "fold1.keras"
 
 
-def load_pretrained_model(num_classes, *, image_shape, unfreeze_from=5):
+def projectionRelu(inputs):
+    # Avoid TF-Metal dropping the fused Dense ReLU in graph mode.
+    return keras.ops.maximum(inputs, 0)
+
+
+def load_pretrained_model(num_classes, *, image_shape, unfreeze_from=5, checkpoint=CHECKPOINT):
     model = FineTunedTransferMultiLabelModel(num_classes, unfreeze_from=unfreeze_from)
     model.build((None, *image_shape))
-    model.load_weights(str(CHECKPOINT))
+    model.load_weights(str(checkpoint))
     return model
 
 
@@ -27,7 +32,7 @@ class FineTunedTransferMultiLabelModel(keras.Model):
             weights=backbone_weights, include_top=False, pooling="avg"
         )
         self.configure_fine_tuning()
-        self.firstLayer = keras.layers.Dense(256, activation="relu")
+        self.firstLayer = keras.layers.Dense(256, activation=projectionRelu)
         self.dropout = keras.layers.Dropout(0.3)
         self.outputLayer = keras.layers.Dense(num_classes, activation="softmax")
 
