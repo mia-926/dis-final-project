@@ -223,7 +223,7 @@ pyrightconfig.json
 /data/testwikiart/
 /data/smk_art/
 /data/search/smk/
-/model/savedModels/
+/model/savedModels/*
 /saved_models/
 /checkpoints/
 /logs/
@@ -238,3 +238,5 @@ pyrightconfig.json
 /results/analysis/
 !blog_figures/**/*.png
 /results/comparisons/
+!/model/savedModels/bestModels/
+!/model/savedModels/bestModels/*.keras
