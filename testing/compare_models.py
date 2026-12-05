@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 import matplotlib.pyplot as plt
 import pandas as pd
-from results.analyze_results import ROOT, MODEL_EMOTIONS, RETRIEVAL_EMOTIONS, artwork_metrics, emotion_retrieval, read_predictions
+from testing.analyze_results import ROOT, MODEL_EMOTIONS, RETRIEVAL_EMOTIONS, artwork_metrics, emotion_retrieval, read_predictions
 import keras
 import numpy as np
 from scipy.special import softmax
