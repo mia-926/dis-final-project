@@ -1,4 +1,6 @@
 # dis-final-project
+Before cloning, install Git LFS (https://git-lfs.com) and run git lfs install. The best models in model/savedModels/bestModels are stored with Git LFS, so without it you only get small placeholder files instead of the models. If you already cloned without it, run git lfs pull
+
 How to run Everything:
 
 Download the data
@@ -15,7 +17,7 @@ Train the models
 The models are saved to model/savedModels and their results to results
 
 Make the search data
-The best models are already saved in model/savedModels/bestModels with Git LFS, so install Git LFS (https://git-lfs.com) before cloning
+The best models are already saved in model/savedModels/bestModels (see the Git LFS note at the top)
 7. Run python -m testing.generateSearchData to make the search data for the ArtEmis test paintings
 8. Run python -m testing.generateSMKSearchData to download the SMK paintings and make their search data. This has to run after step 7
 
