@@ -237,3 +237,4 @@ pyrightconfig.json
 /results/*.png
 /results/analysis/
 !/results/blog_plots/**/*.png
+/results/comparisons/
