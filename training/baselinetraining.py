@@ -1,5 +1,3 @@
-import csv
-
 from model.baselines.MultiLabelModel import MultiLabelModel
 from model.baselines.SingleLabelModel import SingleLabelModel
 from model.baselines.TransferMultiLabelModel import TransferMultiLabelModel
@@ -16,26 +14,12 @@ EPOCHS = 20
 NFOLD = 1
 
 
-def load_baseline_data():
+if __name__ == "__main__":
     train, _, uniquePieces = process_data()
 
     pieceIDs = [artwork.painting for artwork in train]
     emotions = [artwork.emotion for artwork in train]
-    image_ids = {artwork.painting_name: artwork.painting for artwork in train}
-
-    path = "data/artemis_v2/Contrastive.csv"
-    with open(path, newline="", encoding="utf-8") as file:
-        for row in csv.DictReader(file):
-            target = image_ids.get(row["painting"])
-            if target is not None:
-                pieceIDs.append(target)
-                emotions.append(row["emotion"])
-    return uniquePieces, generateClassLabels(pieceIDs, emotions)
-
-
-if __name__ == "__main__":
-    uniquePieces, labels = load_baseline_data()
-    allLabels, multiClassData, multiClassLabels, singleClassData, singleClassLabels = labels
+    allLabels, multiClassData, multiClassLabels, singleClassData, singleClassLabels =  generateClassLabels(pieceIDs, emotions)
     num_classes = len(allLabels)
 
     # for lr in [.01, .001, .0001, .00005]:
