@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from model.baselines.MultiLabelModel import MultiLabelModel
 from model.baselines.SingleLabelModel import SingleLabelModel
 from model.baselines.TransferMultiLabelModel import TransferMultiLabelModel
@@ -20,24 +22,61 @@ if __name__ == "__main__":
     allLabels, multiClassData, multiClassLabels, singleClassData, singleClassLabels =  generateClassLabels(pieceIDs, emotions)
     num_classes = len(allLabels)
 
-    # for lr in [.01, .001, .0001, .00005]:
-    #     transferClassBaselineScores = trainModel(TransferMultiLabelModel, f"TransferClassBaseline_v0_v2_{lr}", uniquePieces, multiClassData, multiClassLabels, BATCHSIZE, EPOCHS, num_classes,"categorical_crossentropy","categorical_accuracy", lr)
-
-    # for lr in [.01, .001, .0001, .00005]:
-    #     multiClassBaselineScores = trainModel(MultiLabelModel, f"MultiClassBaseline_v0_v2_{lr}", uniquePieces, multiClassData, multiClassLabels, BATCHSIZE, EPOCHS, num_classes,"categorical_crossentropy","categorical_accuracy", lr)
-
-
-    # for lr in [.01, .001, .0001, .00005]:
-    #     singleClassBaselineScores = trainModel(SingleLabelModel, f"SingleClassBaseline_v0_v2_{lr}", uniquePieces, singleClassData, singleClassLabels, BATCHSIZE, EPOCHS, num_classes,"sparse_categorical_crossentropy","sparse_categorical_accuracy", lr)
-
+    # train best version of each baseline (chosen from the earlier learning-rate sweep
+    # over [.01, .001, .0001, .00005] and the transfer/fine-tuning comparisons
     lr = .001
-    # multiClassBaselineScores = trainModel(MultiLabelModel, f"MultiClassBaseline_v0_v2_{lr}", uniquePieces, multiClassData, multiClassLabels, BATCHSIZE, EPOCHS, num_classes,"categorical_crossentropy","categorical_accuracy", lr)
-    # singleClassBaselineScores = trainModel(SingleLabelModel, f"SingleClassBaseline_v0_v2_{lr}", uniquePieces, singleClassData, singleClassLabels, BATCHSIZE, EPOCHS, num_classes,"sparse_categorical_crossentropy","sparse_categorical_accuracy", lr)
-    #transferClassBaselineScores = trainModel(TransferMultiLabelModel, f"LargeTransferClassBaseline_cnn_v0_v2_{lr}", uniquePieces, multiClassData, multiClassLabels, BATCHSIZE, EPOCHS, num_classes,"categorical_crossentropy","categorical_accuracy", lr, modelArgs={"size":"large"})
+
+    # Single-label CNN: best lr = 0.001
+    singleClassBaselineScores = trainModel(
+        SingleLabelModel, 
+        f"SingleClassBaseline_v0_v2_{lr}", 
+        uniquePieces, 
+        singleClassData, 
+        singleClassLabels, 
+        BATCHSIZE, 
+        EPOCHS, 
+        num_classes,
+        "sparse_categorical_crossentropy",
+        "sparse_categorical_accuracy", 
+        lr
+    )
+
+    # Multi-label CNN: best lr = 0.001
+    multiClassBaselineScores = trainModel(
+        MultiLabelModel, 
+        f"MultiClassBaseline_v0_v2_{lr}", 
+        uniquePieces, 
+        multiClassData, 
+        multiClassLabels, 
+        BATCHSIZE, 
+        EPOCHS, 
+        num_classes,
+        "categorical_crossentropy",
+        "categorical_accuracy", 
+        lr
+    )
+
+    # Transfer (frozen ResNet50): best lr = 0.001; ResNet50 beat ResNet101 
+    transferName = f"TransferClassBaseline_v0_v2_{lr}"
+    transferClassBaselineScores = trainModel(
+        TransferMultiLabelModel, 
+        transferName, 
+        uniquePieces, 
+        multiClassData, 
+        multiClassLabels, 
+        BATCHSIZE, EPOCHS, 
+        num_classes,
+        "categorical_crossentropy",
+        "categorical_accuracy", 
+        lr
+    )
+
+    # Fine-tuned transfer: best = unfreeze conv4 + conv5 at lr 1e-5,
+    # starting from the transfer model trained just above
     finetune_lr = 1e-5
     finetunedMultilabelScores = trainModel(
         load_pretrained_model,
-        f"{FINETUNED_NAME}_{finetune_lr}",
+        f"{FINETUNED_NAME}_conv4_conv5_{finetune_lr}",
         uniquePieces,
         multiClassData,
         multiClassLabels,
@@ -47,5 +86,9 @@ if __name__ == "__main__":
         "categorical_crossentropy",
         "categorical_accuracy",
         finetune_lr,
-        modelArgs={"image_shape": uniquePieces.shape[1:]},
+        modelArgs={
+            "image_shape": uniquePieces.shape[1:],
+            "unfreeze_from": 4,
+            "checkpoint": Path("model/savedModels") / transferName / "fold1.keras",
+        },
     )
