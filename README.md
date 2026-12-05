@@ -1,5 +1,5 @@
 # dis-final-project
-Blog post link: https://medium.com/@sahli_52774/a-machine-learning-based-approach-to-abstract-art-discovery-dd39542bed42?postPublishedType=initial
+Blog post link: https://medium.com/@sahli_52774/a-machine-learning-based-approach-to-abstract-art-discovery-dd39542bed42?postPublishedType=repub
 
 Before cloning, install Git LFS (https://git-lfs.com) and run git lfs install. The best models in model/savedModels/bestModels are stored with Git LFS, so without it you only get small placeholder files instead of the models. If you already cloned without it, run git lfs pull
 
