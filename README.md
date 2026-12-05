@@ -1,5 +1,7 @@
 # dis-final-project
+How to run Everything:
 
+Model Definitions:
 Baselines:
 
 SingleLabelModel:
@@ -21,3 +23,7 @@ FineTunedTransferMultiLabelModel:
 Find the class definition at models/baselines/FineTunedTransferMultiLabelModel
 
     This is the same as TransferMultiLabelModel except instead of using ResNet as a feature extractor, we are fine-tuning it by unfreezing either the last stage or last 2 stages
+
+LatentSpaceModel:
+Find the class definition at models/latentSpaceModel/latentSpaceModel.py
+
