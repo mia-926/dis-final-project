@@ -77,3 +77,11 @@ Heatmap of the validation contrastive loss of the latent space model for every l
 1. Train one latent space model for each of the 9 combinations of learning rate (0.0005, 0.001, 0.002) and emotion loss weight (0.15, 0.25, 0.4) using Stage 1 of training/latentSpaceTraining.py. In that file set lr and emotionLossWeight to each combination and keep the other settings as they are (contrastive temperature 0.07, emotion temperature 0.1, batch size 32, 30 epochs, latent space dimension 256). Stage 2 (fine-tuning) is not needed for the sweep. Then run python -m training.latentSpaceTraining. Each run saves a history.pkl file to results/
 2. Move those history.pkl files into results/LatentSpace_Models
 3. Run python -m results.latent_sweep_heatmap. The heatmap is drawn by plot_heatmap in results/latent_sweep_heatmap.py and saved to results/latentSweep/latentSpaceModelv1_c0.07_e0.1_contrastive_loss.png
+
+figure 7: On the frontend use the wikiart for the CNN and select Digust, fear, amusement, and sadness
+
+figure 8: On the frontend use the SMK Art for the CNN and select Digust, fear, amusement, and sadness
+
+figure 9: On the frontend use the wikiart for the latent Space Model and search nightmare, cold, chaos, and uncanny
+
+figure 10: On the frontend use the SMK Art for the latent Space Model and search warm, freezing, pretty, and religion
