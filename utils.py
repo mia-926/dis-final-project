@@ -80,7 +80,7 @@ class ImageBatches(keras.utils.Sequence):
             np.random.shuffle(self.indices)
 
 
-def trainModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classes, loss, metric, nFolds, lr, *, modelArgs=None):
+def trainModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classes, loss, metric, nFolds, lr, *, modelArgs=None, training_seed=None, prepare_fold=None):
     os.makedirs(f"model/savedModels/{name}", exist_ok=True)
     os.makedirs("results", exist_ok=True)
     #kfold = KFold(n_splits=nFolds, shuffle=True, random_state=2026)
@@ -97,10 +97,14 @@ def trainModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classe
     
     for foldNum, (trainID, valID) in enumerate(splits):
         keras.backend.clear_session()
+        if training_seed is not None:
+            keras.utils.set_random_seed(training_seed)
 
         model = initializeModel(ModelClass, num_classes, loss, metric, lr, modelArgs=modelArgs)
         trainData = ImageBatches(allPieces, X, y, trainID, batch_size, shuffle=True)
         valData = ImageBatches(allPieces, X, y, valID, batch_size)
+        if prepare_fold is not None:
+            prepare_fold(model, trainData, valData)
 
         history = model.fit(
             trainData,

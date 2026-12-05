@@ -1,4 +1,5 @@
 from hashlib import sha256
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -7,6 +8,9 @@ import pandas as pd
 from results.analyze_results import artwork_metrics, load_distributions, summary_metrics
 
 MODEL_NAMES = [
+     "FineTunedTransferClassBaseline_v0_v2_conv4_conv5_1e-05",
+    "FineTunedTransferClassBaseline_v0_v2_1e-05",
+    "LargeTransferClassBaseline_v0_v2_0.001",
     "Transfer_Baseline_Models/TransferClassBaseline_v0_v2_.001",
     "MultiClass_Baseline_Models/MultiClassBaseline_v0_v2_0.001",
 ]
@@ -46,15 +50,25 @@ def compare_models(model_names):
 
 
 def plot_comparison(scores, output):
-    metrics = ["JS Divergence", "Distribution Overlap", "Tie-Aware Accuracy"]
+    metrics = [
+        "JS Divergence",
+        "Distribution Overlap",
+        "Tie-Aware Accuracy",
+        "Mean Spearman Correlation",
+        "Mean Pairwise Ranking Agreement",
+    ]
     labels = [name.split("/")[-1] for name in scores.index]
-    figure, axes = plt.subplots(3, 1, figsize=(9, 8), sharex=True)
+    figure, axes = plt.subplots(len(metrics), 1, figsize=(9, 12))
     for ax, metric in zip(axes, metrics):
         bars = ax.barh(labels, scores[metric])
         ax.bar_label(bars, fmt="%.3f", padding=4)
         ax.invert_yaxis()
         ax.set_title(metric)
-    axes[-1].set_xlim(0, 1.08)
+        if metric == "Mean Spearman Correlation":
+            ax.set_xlim(-1.18, 1.08)
+            ax.axvline(0, color="black", linewidth=0.8)
+        else:
+            ax.set_xlim(0, 1.08)
     figure.tight_layout()
     figure.savefig(output, dpi=150)
     plt.close(figure)
@@ -63,8 +77,14 @@ def plot_comparison(scores, output):
 
 if __name__ == "__main__":
     scores, count = compare_models(MODEL_NAMES)
-    model_label = "__".join(sorted(name.split("/")[-1] for name in MODEL_NAMES))[:160]
-    output = f"results/comparisons/model_comparison__{model_label}"
+    model_label = "__".join(sorted(Path(name).name for name in MODEL_NAMES))
+    if len(model_label) > 160:
+        digest = sha256("\n".join(sorted(MODEL_NAMES)).encode()).hexdigest()[:12]
+        model_label = f"{model_label[:160]}__{digest}"
+
+    output_dir = Path("results/comparisons")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output = output_dir / f"model_comparison__{model_label}"
     plot_comparison(scores, f"{output}.png")
     scores.to_csv(f"{output}.csv", index_label="Model")
     print(f"Saved metrics for {count:,} shared validation paintings to {output}.csv")

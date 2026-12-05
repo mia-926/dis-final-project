@@ -4,6 +4,7 @@
 # Usage (from repo root):
 #   python3 -m testing.evaluation                        -> just the baselines
 #   python3 -m testing.evaluation preds.csv --name MyModel
+#   python3 -m testing.evaluation results/path/MyModel_predictions.npz
 
 import argparse
 import csv
@@ -104,13 +105,32 @@ def save_per_painting(path, names, n_annotators, truth, pred, scores):
                             + [round(p, 4) for p in truth[i]] + [round(p, 4) for p in pred[i]])
 
 
-def evaluate(preds_path=None, name="Model", split="test", out_dir=results_dir):
-    names, truth, n_annotators = load_emotion_distributions(split=split)
-    _, train_truth, _ = load_emotion_distributions(split="train")
-    print(f"Evaluating on {len(names)} {split} paintings")
-
+def evaluate(preds_path=None, name="Model", split=None, out_dir=results_dir):
     pred = None
-    if preds_path:
+    if preds_path and Path(preds_path).suffix.lower() == ".npz":
+        from results.analyze_results import load_distributions
+
+        if split not in (None, "validation"):
+            raise ValueError("Current training .npz files contain validation predictions. Use --split validation.")
+        split = "validation"
+        training, validation, predictions, counts = load_distributions(
+            str(preds_path), include_vote_counts=True
+        )
+        names = validation.index.to_numpy()
+        n_annotators = counts.loc[names].to_numpy()
+        train_truth = training[EMOTIONS].to_numpy()
+        truth = validation[EMOTIONS].to_numpy()
+        pred = predictions[EMOTIONS].to_numpy()
+        if name == "Model":
+            name = Path(preds_path).stem.removesuffix("_predictions")
+    else:
+        split = split or "test"
+        if split == "validation":
+            raise ValueError("Use a training .npz file for validation.")
+        names, truth, n_annotators = load_emotion_distributions(split=split)
+        _, train_truth, _ = load_emotion_distributions(split="train")
+
+    if preds_path and pred is None:
         preds = load_predictions(preds_path)
 
         # match predictions to paintings by name
@@ -127,12 +147,15 @@ def evaluate(preds_path=None, name="Model", split="test", out_dir=results_dir):
             print("Warning: some predictions don't sum to 1, normalizing")
         pred = pred / pred.sum(axis=1, keepdims=True)
 
+    print(f"Evaluating on {len(names)} {split} paintings")
     # baselines so the scores mean something. "dataset average" is the one to beat
     n = len(names)
     rng = np.random.default_rng(2026)
+    average_name = "Dataset average (to beat)"
+    average_pred = np.tile(train_truth.mean(axis=0), (n, 1))
     baselines = {
         "Ground truth (sanity check)": truth,
-        "Dataset average (to beat)": np.tile(train_truth.mean(axis=0), (n, 1)),
+        average_name: average_pred,
         "Uniform": np.full((n, 9), 1 / 9),
         "Random": rng.dirichlet(np.ones(9), n),
     }
@@ -155,14 +178,17 @@ def evaluate(preds_path=None, name="Model", split="test", out_dir=results_dir):
     out_path = out_dir / f"{name}_per_painting.csv"
     save_per_painting(out_path, names, n_annotators, truth, pred, results[name])
     print(f"\nSaved per-painting results to {out_path}")
+    baseline_path = out_dir / f"{name}_training_mean_per_painting.csv"
+    save_per_painting(baseline_path, names, n_annotators, truth, average_pred, results[average_name])
+    print(f"Saved training-mean baseline results to {baseline_path}")
 
     return {k: v.mean() for k, v in results[name].items()}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("predictions", nargs="?", help="csv of model predictions")
+    parser.add_argument("predictions", nargs="?", help="CSV or training NPZ prediction file")
     parser.add_argument("--name", default="Model")
-    parser.add_argument("--split", default="test", choices=["train", "test"])
+    parser.add_argument("--split", choices=["train", "test", "validation"])
     args = parser.parse_args()
     evaluate(args.predictions, args.name, args.split)
