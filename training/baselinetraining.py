@@ -11,8 +11,6 @@ from data_processing.wikiart_processing import process_data
 
 BATCHSIZE = 256
 EPOCHS = 20
-NFOLD = 1
-
 
 if __name__ == "__main__":
     train, _, uniquePieces = process_data()
@@ -23,19 +21,19 @@ if __name__ == "__main__":
     num_classes = len(allLabels)
 
     # for lr in [.01, .001, .0001, .00005]:
-    #     transferClassBaselineScores = trainModel(TransferMultiLabelModel, f"TransferClassBaseline_v0_v2_{lr}", uniquePieces, multiClassData, multiClassLabels, BATCHSIZE, EPOCHS, num_classes,"categorical_crossentropy","categorical_accuracy", NFOLD, lr)
+    #     transferClassBaselineScores = trainModel(TransferMultiLabelModel, f"TransferClassBaseline_v0_v2_{lr}", uniquePieces, multiClassData, multiClassLabels, BATCHSIZE, EPOCHS, num_classes,"categorical_crossentropy","categorical_accuracy", lr)
 
     # for lr in [.01, .001, .0001, .00005]:
-    #     multiClassBaselineScores = trainModel(MultiLabelModel, f"MultiClassBaseline_v0_v2_{lr}", uniquePieces, multiClassData, multiClassLabels, BATCHSIZE, EPOCHS, num_classes,"categorical_crossentropy","categorical_accuracy", NFOLD, lr)
+    #     multiClassBaselineScores = trainModel(MultiLabelModel, f"MultiClassBaseline_v0_v2_{lr}", uniquePieces, multiClassData, multiClassLabels, BATCHSIZE, EPOCHS, num_classes,"categorical_crossentropy","categorical_accuracy", lr)
 
 
     # for lr in [.01, .001, .0001, .00005]:
-    #     singleClassBaselineScores = trainModel(SingleLabelModel, f"SingleClassBaseline_v0_v2_{lr}", uniquePieces, singleClassData, singleClassLabels, BATCHSIZE, EPOCHS, num_classes,"sparse_categorical_crossentropy","sparse_categorical_accuracy", NFOLD, lr)
+    #     singleClassBaselineScores = trainModel(SingleLabelModel, f"SingleClassBaseline_v0_v2_{lr}", uniquePieces, singleClassData, singleClassLabels, BATCHSIZE, EPOCHS, num_classes,"sparse_categorical_crossentropy","sparse_categorical_accuracy", lr)
 
     lr = .001
-    # multiClassBaselineScores = trainModel(MultiLabelModel, f"MultiClassBaseline_v0_v2_{lr}", uniquePieces, multiClassData, multiClassLabels, BATCHSIZE, EPOCHS, num_classes,"categorical_crossentropy","categorical_accuracy", NFOLD, lr)
-    # singleClassBaselineScores = trainModel(SingleLabelModel, f"SingleClassBaseline_v0_v2_{lr}", uniquePieces, singleClassData, singleClassLabels, BATCHSIZE, EPOCHS, num_classes,"sparse_categorical_crossentropy","sparse_categorical_accuracy", NFOLD, lr)
-    #transferClassBaselineScores = trainModel(TransferMultiLabelModel, f"LargeTransferClassBaseline_cnn_v0_v2_{lr}", uniquePieces, multiClassData, multiClassLabels, BATCHSIZE, EPOCHS, num_classes,"categorical_crossentropy","categorical_accuracy", NFOLD, lr, modelArgs={"size":"large"})
+    # multiClassBaselineScores = trainModel(MultiLabelModel, f"MultiClassBaseline_v0_v2_{lr}", uniquePieces, multiClassData, multiClassLabels, BATCHSIZE, EPOCHS, num_classes,"categorical_crossentropy","categorical_accuracy", lr)
+    # singleClassBaselineScores = trainModel(SingleLabelModel, f"SingleClassBaseline_v0_v2_{lr}", uniquePieces, singleClassData, singleClassLabels, BATCHSIZE, EPOCHS, num_classes,"sparse_categorical_crossentropy","sparse_categorical_accuracy", lr)
+    #transferClassBaselineScores = trainModel(TransferMultiLabelModel, f"LargeTransferClassBaseline_cnn_v0_v2_{lr}", uniquePieces, multiClassData, multiClassLabels, BATCHSIZE, EPOCHS, num_classes,"categorical_crossentropy","categorical_accuracy", lr, modelArgs={"size":"large"})
     finetune_lr = 1e-5
     finetunedMultilabelScores = trainModel(
         load_pretrained_model,
@@ -48,7 +46,6 @@ if __name__ == "__main__":
         num_classes,
         "categorical_crossentropy",
         "categorical_accuracy",
-        1,
         finetune_lr,
         modelArgs={"image_shape": uniquePieces.shape[1:]},
     )

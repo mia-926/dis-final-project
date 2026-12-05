@@ -15,7 +15,7 @@ def projectionRelu(inputs):
 class ImageEncoder(keras.Model):
     """"This Model converts images into the common latent vector
         It uses tranfer learning from Keras ResNet50"""
-    def __init__(self, latentSpaceDimension, **kwargs):
+    def __init__(self, latentSpaceDimension, backbone="ResNet50", weights="imagenet", **kwargs):
             super().__init__(**kwargs)
             self.latentSpaceDimension = latentSpaceDimension
             self.backbone = backbone
@@ -54,7 +54,7 @@ class ImageEncoder(keras.Model):
 class TextEncoder(keras.Model):
     """"This Model converts text into the common latent vector
         It uses tranfer learning from Keras MiniLM"""
-    def __init__(self, latentSpaceDimension, **kwargs):
+    def __init__(self, latentSpaceDimension, preset="all_minilm_l6_v2_en", loadWeights=True, **kwargs):
             super().__init__(**kwargs)
 
             self.preset = preset
@@ -90,7 +90,7 @@ class TextEncoder(keras.Model):
 @keras.saving.register_keras_serializable(package="ArtEmis")
 class latentSpaceModel(keras.Model):
     """"This is the overarching Model that combines the 2 encoders, It also has to define its own forward pass and train step"""
-    def __init__(self, allLabels, latentSpaceDimension, temperatures, emotionLossWeight, **kwargs):
+    def __init__(self, allLabels, latentSpaceDimension, temperatures, emotionLossWeight, imageBackbone="ResNet50", textPreset="all_minilm_l6_v2_en", imageWeights="imagenet", textWeights=True, **kwargs):
         """"This functin intializes the model. 
             It initalizes the 2 encoders, the list of valid emotion labels along with their corresponding text encoder prompts
             It also saves the temperature and latentSpaceDimension (hyper parameters)
