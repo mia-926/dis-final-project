@@ -16,16 +16,20 @@ Train the models
 6. Run python -m training.latentSpaceTraining to train the latent space model
 The models are saved to model/savedModels and their results to results
 
+Evaluate the models
+7. Run python -m testing.analyze_results to evaluate one model (set PREDICTION_PATH in the file to its predictions file)
+8. Run python -m testing.compare_models to compare the models on the test paintings (set PREDICTION_PATHS in the file to their predictions files)
+
 Make the search data
 The best models are already saved in model/savedModels/bestModels (see the Git LFS note at the top)
-7. Run python -m testing.generateSearchData to make the search data for the ArtEmis test paintings
-8. Run python -m testing.generateSMKSearchData to download the SMK paintings and make their search data. This has to run after step 7
+9. Run python -m testing.generateSearchData to make the search data for the ArtEmis test paintings
+10. Run python -m testing.generateSMKSearchData to download the SMK paintings and make their search data. This has to run after step 9
 
 Run the search engine
-9. Run python -m backend.searchServer to start the backend
-10. In a second terminal run cd frontend && npm install 
-11. npm run dev to start the frontend
-12. Finally go to http://localhost:3000 and start entering prompts
+11. Run python -m backend.searchServer to start the backend
+12. In a second terminal run cd frontend && npm install 
+13. npm run dev to start the frontend
+14. Finally go to http://localhost:3000 and start entering prompts
 
 Model Definitions:
 Baselines:
