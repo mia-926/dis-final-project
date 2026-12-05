@@ -7,7 +7,6 @@ from data_processing.wikiart_processing import process_data
 # NOTE: run from terminal with the command: python -m results.data_generation
 
 SPLIT = 0.8
-CONTRASTIVE_PATH = "data/artemis_v2/Contrastive.csv"
 
 train, test, _ = process_data()
 emotions = {}  # emotion -> [train annotations, test annotations, total]
@@ -29,39 +28,6 @@ for artwork in train:
 
 for artwork in test:
     add_emotion(artwork.emotion, "test")
-
-
-# Matches each contrastive annotation to the split containing its painting: 
-train_painting_names = {artwork.painting_name for artwork in train}
-test_painting_names = {artwork.painting_name for artwork in test}
-
-overlap = train_painting_names & test_painting_names
-if overlap:
-    raise ValueError(
-        f"{len(overlap)} paintings appear in both train and test splits." # this should never happen but it's here just in case 
-    )
-
-matched_train = 0
-matched_test = 0
-unmatched = 0
-
-with open(CONTRASTIVE_PATH, newline="", encoding="utf-8") as file:
-    for row in csv.DictReader(file):
-        painting = row["painting"]
-
-        if painting in train_painting_names:
-            add_emotion(row["emotion"], "train")
-            matched_train += 1
-        elif painting in test_painting_names:
-            add_emotion(row["emotion"], "test")
-            matched_test += 1
-        else:
-            unmatched += 1
-
-print(f"Contrastive annotations added to train: {matched_train}")
-print(f"Contrastive annotations added to test: {matched_test}")
-print(f"Unmatched contrastive annotations skipped: {unmatched}")
-
 
 emotion_names = list(emotions.keys())
 x = np.arange(len(emotion_names))
