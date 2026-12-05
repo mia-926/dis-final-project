@@ -7,6 +7,7 @@ import "./App.css"
 
 export default function App() {
     const [page, setPage] = useState("text")
+    const [dataset, setDataset] = useState("wikiart")
 
     return (
         <main>
@@ -17,8 +18,12 @@ export default function App() {
                 <button onClick={() => setPage("emotion")} aria-pressed={page === "emotion"}>
                     CNN emotion search
                 </button>
+                <button onClick={() => setDataset(dataset === "wikiart" ? "smk" : "wikiart")} aria-pressed={dataset === "smk"}>
+                    Use SMK art
+                </button>
             </nav>
-            {page === "text" ? <TextSearch /> : <EmotionSearch />}
+            <p>Collection: {dataset === "smk" ? "SMK" : "WikiArt"}</p>
+            {page === "text" ? <TextSearch key={dataset} dataset={dataset} /> : <EmotionSearch key={dataset} dataset={dataset} />}
         </main>
     )
 }

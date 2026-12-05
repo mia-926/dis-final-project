@@ -11,6 +11,7 @@ EPOCHS = 20
 LATENTSPACEDIMENSION = 256
 trainVal, test, uniquePieces = process_data()
 
+#This file trains the LatentSpaceModel
 
 pieceIDs = [artwork.painting for artwork in trainVal]
 explanations = [artwork.explanation for artwork in trainVal]

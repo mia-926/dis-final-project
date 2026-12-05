@@ -8,9 +8,11 @@ import PaintingResults from "./PaintingResults.jsx"
 
 const emotions = ["amusement", "anger", "awe", "contentment", "disgust", "excitement", "fear", "sadness"]
 
-export default function EmotionSearch() {
+export default function EmotionSearch({ dataset }) {
     const [emotion, setEmotion] = useState(emotions[0])
-    const { paintings, query, loading, error, search } = useSearch(searchEmotionPaintings)
+    const { paintings, query, loading, error, search } = useSearch((emotion, topN, signal) =>
+        searchEmotionPaintings(emotion, topN, signal, dataset)
+    )
 
     return (
         <section>
@@ -27,9 +29,9 @@ export default function EmotionSearch() {
                 <button type="submit">Search</button>
             </form>
             {loading && <p role="status">Searching...</p>}
-            {query && <h2>Top paintings for {query}</h2>}
+            {query && <h2>Top artworks for {query}</h2>}
             {error && <p role="alert">{error}</p>}
-            {query && paintings.length === 0 && <p>No paintings found.</p>}
+            {query && paintings.length === 0 && <p>No artworks found.</p>}
             <PaintingResults key={query} paintings={paintings} />
         </section>
     )

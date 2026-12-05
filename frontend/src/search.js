@@ -8,15 +8,18 @@ async function requestSearch(data, signal) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data)
     })
-    if (!response.ok) throw new Error("Could not search paintings. Check the Python search server.")
+    if (!response.ok) {
+        const error = response.headers.get("Content-Type")?.includes("application/json") ? await response.json() : {}
+        throw new Error(error.error || "Could not search paintings. Check the Python search server.")
+    }
 
     return response.json()
 }
 
-export function searchEmotionPaintings(emotion, topN = 100, signal) {
-    return requestSearch({ emotion, topN }, signal)
+export function searchEmotionPaintings(emotion, topN = 100, signal, dataset = "wikiart") {
+    return requestSearch({ emotion, topN, dataset }, signal)
 }
 
-export function searchPaintings(prompt, topN = 100, signal) {
-    return requestSearch({ prompt, topN }, signal)
+export function searchPaintings(prompt, topN = 100, signal, dataset = "wikiart") {
+    return requestSearch({ prompt, topN, dataset }, signal)
 }
