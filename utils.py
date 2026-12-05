@@ -65,8 +65,7 @@ class ImageBatches(keras.utils.Sequence):
         if self.shuffle:
             np.random.shuffle(self.indices)
 
-#TODO remove nFolds from everywhere
-def trainModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classes, loss, metric, nFolds, lr, *, modelArgs=None, training_seed=None, prepare_fold=None):
+def trainModel(ModelClass, name, allPieces, X, y, batch_size, epochs, num_classes, loss, metric, lr, *, modelArgs=None, training_seed=None, prepare_fold=None):
     """This function trains and then saves all types of baseline models"""
 
     os.makedirs(f"model/savedModels/{name}", exist_ok=True)
