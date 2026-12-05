@@ -369,10 +369,6 @@ if __name__ == "__main__":
         table = scores if retrieval is None else scores.join(retrieval)
         (OUTPUT_DIR / "metrics").mkdir(exist_ok=True)
         for metric in METRIC_PLOTS:
-            if metric not in table:
-                print(f"Skipping '{metric}': not a column in the comparison"
-                      f"{'' if INCLUDE_RETRIEVAL else ' (retrieval metrics need INCLUDE_RETRIEVAL = True)'}")
-                continue
             if retrieval is not None and metric in retrieval:
                 references = {row: (retrieval.loc[row, metric], style)
                               for row, style in (("Random", "--"), ("Max possible", "-"))}

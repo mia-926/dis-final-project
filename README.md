@@ -56,5 +56,22 @@ Find the class definition at models/latentSpaceModel/latentSpaceModel.py
 How blog_figures are generated
 figure 1:
 figure 2:
-figure 3:
-figure 4:
+
+Figures 3 and 4:
+These both come from results/compare_models.py. It loads each saved model listed in PREDICTION_PATHS, predicts the emotions for the held-out test paintings, and scores every model on the same artworks. Train the baselines and the latent space model first (steps 5 and 6), then run python -m results.compare_models
+
+figure 3 (Figure_3_Model_Accuracy_Comparison.png):
+Bar chart of each model's tie-aware accuracy on the test paintings, with the Training average and Random baselines as dotted and dashed lines. The accuracy is computed by artwork_metrics in results/analyze_results.py, the baselines by baseline_scores in results/compare_models.py, and the plot is drawn by plot_metric in results/compare_models.py. It is saved to results/comparisons/metrics/tie_aware_accuracy_test.png
+
+figure 4 (Figure_4_Evaluating_Search.png):
+Evaluates how well each model works as a search engine. For each of the 8 emotions (not "something else"), the paintings are sorted by the model's predicted value for that emotion, and the bar shows the average share of people who voted that emotion for the top 100 paintings. The Mean group averages the 8 emotions. Random (dashed) and Max possible (solid) lines are shown for each emotion. The scores are computed by compare_retrieval in results/compare_models.py (using emotion_retrieval in results/analyze_results.py) and plotted by plot_retrieval. It is saved to results/comparisons/retrieval_comparison_k100_test.png
+
+figure 5 (Figure_5_Best_LatentSpaceModel_Loss_Curve.png):
+The training and validation loss curve of the best latent space model. This is generated during training: trainLatentModel in utils.py calls plotHistory (also in utils.py) at the end of training, which saves a loss, contrastive_loss and emotion_loss plot to results/. Run python -m training.latentSpaceTraining (step 6) to make it
+
+figure 6 (Figure_6_LatentSpaceModel_Sweep.png):
+Heatmap of the validation contrastive loss of the latent space model for every learning rate x emotion loss weight combination (contrastive temperature 0.07, emotion temperature 0.1). Each cell is the validation contrastive loss at the epoch with the lowest validation loss.
+
+1. Train one latent space model for each of the 9 combinations of learning rate (0.0005, 0.001, 0.002) and emotion loss weight (0.15, 0.25, 0.4) using Stage 1 of training/latentSpaceTraining.py. In that file set lr and emotionLossWeight to each combination and keep the other settings as they are (contrastive temperature 0.07, emotion temperature 0.1, batch size 32, 30 epochs, latent space dimension 256). Stage 2 (fine-tuning) is not needed for the sweep. Then run python -m training.latentSpaceTraining. Each run saves a history.pkl file to results/
+2. Move those history.pkl files into results/LatentSpace_Models
+3. Run python -m results.latent_sweep_heatmap. The heatmap is drawn by plot_heatmap in results/latent_sweep_heatmap.py and saved to results/latentSweep/latentSpaceModelv1_c0.07_e0.1_contrastive_loss.png
