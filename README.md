@@ -1,4 +1,6 @@
 # dis-final-project
+Before cloning, install Git LFS (https://git-lfs.com) and run git lfs install. The best models in model/savedModels/bestModels are stored with Git LFS, so without it you only get small placeholder files instead of the models. If you already cloned without it, run git lfs pull
+
 How to run Everything:
 
 Download the data
@@ -15,7 +17,7 @@ Train the models
 The models are saved to model/savedModels and their results to results
 
 Make the search data
-The best models are already saved in model/savedModels/bestModels with Git LFS, so install Git LFS (https://git-lfs.com) before cloning
+The best models are already saved in model/savedModels/bestModels (see the Git LFS note at the top)
 7. Run python -m testing.generateSearchData to make the search data for the ArtEmis test paintings
 8. Run python -m testing.generateSMKSearchData to download the SMK paintings and make their search data. This has to run after step 7
 
@@ -54,8 +56,8 @@ Find the class definition at models/latentSpaceModel/latentSpaceModel.py
     This model puts paintings and text into the same latent space so paintings can be searched with any phrase. It uses ResNet50 for the images and MiniLM for the text, both frozen with a small trainable layer on top. It is trained with 2 losses. The contrastive loss pulls each painting close to the explanations people wrote about it. The emotion loss pulls each painting close to "This painting evokes a feeling of (emotion)" based on how many people picked that emotion
 
 How blog_figures are generated
-figure 1:
-figure 2:
+figure 1: Borrowed from Achlioptas et al., 2021: https://ieeexplore.ieee.org/document/9577962/
+figure 2: Run python -m results.data_generation to get the two graphics for the ArtEmis v1.0 + ArtEmis v2.0 dataset, and rerun the script after changing the `contrastive_path` variable in /results/data_generation.py to `str(DIRECTORY) + "/data/artemis_v2/Contrastive.csv"`
 
 Figures 3 and 4:
 These both come from results/compare_models.py. It loads each saved model listed in PREDICTION_PATHS, predicts the emotions for the held-out test paintings, and scores every model on the same artworks. Train the baselines and the latent space model first (steps 5 and 6), then run python -m results.compare_models
