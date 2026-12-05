@@ -15,7 +15,7 @@ Train the models
 The models are saved to model/savedModels and their results to results
 
 Make the search data
-The best models are already saved in model/savedModels/bestModels with Git LFS, so install Git LFS (https://git-lfs.com) before cloning
+The best models are too big for GitHub, so they are not in the repo. Put LatentModel.keras and TransferModel.keras in model/savedModels/bestModels (train them with steps 5 and 6, or get them from the team)
 7. Run python -m testing.generateSearchData to make the search data for the ArtEmis test paintings
 8. Run python -m testing.generateSMKSearchData to download the SMK paintings and make their search data. This has to run after step 7
 
