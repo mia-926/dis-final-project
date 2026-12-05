@@ -27,3 +27,8 @@ Find the class definition at models/baselines/FineTunedTransferMultiLabelModel
 LatentSpaceModel:
 Find the class definition at models/latentSpaceModel/latentSpaceModel.py
 
+How blog_figures are generated
+figure 1:
+figure 2:
+figure 3:
+figure 4:
