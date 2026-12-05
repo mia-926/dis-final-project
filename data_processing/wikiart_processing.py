@@ -27,7 +27,8 @@ IMAGE_DIMENSIONS: int = 224
 # Path data (do not change): 
 DIRECTORY = Path(__file__).parent.parent 
 image_path: str = str(DIRECTORY) + "/data/wikiart" 
-text_path: str = str(DIRECTORY) + "/data/artemis_v0/artemis_dataset_release_v0.csv"
+text_path: str = str(DIRECTORY) + "/data/artemis_v0/artemis_dataset_release_v0.csv" 
+contrastive_path: str = str(DIRECTORY) + "/data/artemis_v2/Contrastive.csv" 
 
 SAVED_IMAGES = Path(text_path).with_name(f"unique_images_{IMAGE_DIMENSIONS}.npy")
 SAVED_NAMES = SAVED_IMAGES.with_name(f"{SAVED_IMAGES.stem}_names.json")
@@ -64,6 +65,45 @@ def parse_wikiart_json(painting):
     }
 
     return record
+
+
+def append_contrastive_annotations(train, test):
+    """
+    Adds additional contrastive annotations to the training and testing datasets, keeping the same consistent split 
+    both in regards to percentage and actual artworks. The contrastive annotations are read from a CSV file and 
+    matched to the corresponding artworks in the training and testing datasets. If the annotation's artwork is not
+    found in either the training or testing datasets, it is skipped. 
+    """
+
+    painting_splits = {
+        artwork.painting_name: ("train", artwork.hash) for artwork in train
+    }
+    painting_splits.update({
+        artwork.painting_name: ("test", artwork.hash) for artwork in test
+    })
+
+    matched_train = 0
+    matched_test = 0
+    unmatched = 0
+    with open(contrastive_path, "r", newline="", encoding="utf-8") as file:
+        for row in csv.DictReader(file):
+            split_info = painting_splits.get(row["painting"])
+            if split_info is None:
+                unmatched += 1
+                continue
+
+            split_name, painting_hash = split_info
+            artwork = Artwork(row["painting"], row["emotion"], row["utterance"], painting_hash)
+            if split_name == "train":
+                train.append(artwork)
+                matched_train += 1
+            else:
+                test.append(artwork)
+                matched_test += 1
+
+    print(f"Contrastive annotations added to train: {matched_train}")
+    print(f"Contrastive annotations added to test: {matched_test}")
+    print(f"Contrastive annotations skipped (painting absent from v0): {unmatched}")
 
 
 def parse_artwork_data(): 
@@ -118,6 +158,7 @@ def parse_artwork_data():
 
         wikiart_trimmed.write("\n]\n")
 
+    append_contrastive_annotations(train, test)
     return np.array(train), np.array(test)
 
 
@@ -269,7 +310,6 @@ def process_data():
     overlapping_artwork = Artwork.validate_artworks(train, test) 
     if overlapping_artwork: 
         print(f"Overlapping artworks: {overlapping_artwork}") 
-        os.error(f"{len(overlapping_artwork)} overlapping artworks found between training and testing datasets.")
     print("No overlapping artworks found between training and testing datasets.") 
 
     painting_names = assign_image_indices(train, test)

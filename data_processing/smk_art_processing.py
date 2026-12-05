@@ -2,7 +2,6 @@ import json
 import time
 import urllib.parse
 import urllib.request
-from wikiart_processing import parse_artwork_data
 
 API_URL = "https://api.smk.dk/api/v1/art/search/"
 OUTPUT = "data/comparisons/smk_trimmed.json"
@@ -121,6 +120,4 @@ def fetch_smk_artwork_data_for_comparison():
     print(f"Saved {written} records to {OUTPUT}")
 
 
-# TODO remove/reformat later 
-fetch_smk_artwork_data_for_comparison() 
-parse_artwork_data()
+

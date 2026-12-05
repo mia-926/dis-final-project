@@ -1,0 +1,116 @@
+/*This file determines the style of the search page*/
+:root {
+    color-scheme: dark;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #161616;
+    color: #eeeeee;
+}
+
+main {
+    max-width: 1000px;
+    margin: 32px auto;
+    padding: 0 16px;
+}
+
+form, nav {
+    display: flex;
+    gap: 8px;
+}
+
+input, select {
+    flex: 1;
+    min-width: 0;
+}
+
+input, select, button {
+    padding: 10px;
+    font-size: 1rem;
+    background: #252525;
+    color: #eeeeee;
+    border: 1px solid #666666;
+    border-radius: 4px;
+}
+
+input::placeholder {
+    color: #aaaaaa;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:hover, nav button[aria-pressed="true"] {
+    background: #383838;
+}
+
+:focus-visible {
+    outline: 2px solid #9bbcff;
+    outline-offset: 3px;
+}
+
+a {
+    color: #9bbcff;
+}
+
+nav button[aria-pressed="true"] {
+    font-weight: bold;
+    text-decoration: underline;
+}
+
+.paintings {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+}
+
+.paintings img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: contain;
+    display: block;
+}
+
+.showMore {
+    margin-top: 16px;
+}
+
+.paintings button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    align-self: start;
+}
+
+.imagePopup {
+    max-width: 90vw;
+    max-height: 90vh;
+    padding: 16px;
+    background: #252525;
+    border: 1px solid #666666;
+    border-radius: 4px;
+}
+
+.imagePopup::backdrop {
+    background: rgba(0, 0, 0, 0.85);
+}
+
+.imagePopup button {
+    display: block;
+    margin-bottom: 12px;
+}
+
+.imagePopup img {
+    display: block;
+    max-width: 100%;
+    max-height: 75vh;
+    margin: auto;
+    object-fit: contain;
+}
+
+body:has(dialog[open]) {
+    overflow: hidden;
+}
