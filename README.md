@@ -1,6 +1,30 @@
 # dis-final-project
 How to run Everything:
 
+Download the data
+1. Download the ArtEmis dataset from https://www.artemisdataset.org and unzip it into data/artemis_v0
+2. Download the ArtEmis v2 dataset from https://www.artemisdataset-v2.org and put Contrastive.csv into data/artemis_v2
+3. Download the WikiArt paintings from https://drive.google.com/file/d/1vTChp3nU5GQeLkPwotrybpUGUXj12BTK/view and unzip them into data/wikiart
+
+Process the data
+4. Run python -m data_processing.image_data_reformatting to sort the paintings into folders by first letter (The rest of data processing is done before training automatically)
+
+Train the models
+5. Run python -m training.baselinetraining to train the baseline models
+6. Run python -m training.latentSpaceTraining to train the latent space model
+The models are saved to model/savedModels and their results to results
+
+Make the search data
+The best models are already saved in model/savedModels/bestModels with Git LFS, so install Git LFS (https://git-lfs.com) before cloning
+7. Run python -m testing.generateSearchData to make the search data for the ArtEmis test paintings
+8. Run python -m testing.generateSMKSearchData to download the SMK paintings and make their search data. This has to run after step 7
+
+Run the search engine
+9. Run python -m backend.searchServer to start the backend
+10. In a second terminal run cd frontend && npm install 
+11. npm run dev to start the frontend
+12. Finally go to http://localhost:3000 and start entering prompts
+
 Model Definitions:
 Baselines:
 
@@ -26,6 +50,8 @@ Find the class definition at models/baselines/FineTunedTransferMultiLabelModel
 
 LatentSpaceModel:
 Find the class definition at models/latentSpaceModel/latentSpaceModel.py
+
+    This model puts paintings and text into the same latent space so paintings can be searched with any phrase. It uses ResNet50 for the images and MiniLM for the text, both frozen with a small trainable layer on top. It is trained with 2 losses. The contrastive loss pulls each painting close to the explanations people wrote about it. The emotion loss pulls each painting close to "This painting evokes a feeling of (emotion)" based on how many people picked that emotion
 
 How blog_figures are generated
 figure 1:
