@@ -7,12 +7,14 @@ import numpy as np
 
 @keras.saving.register_keras_serializable(package="ArtEmis")
 def projectionRelu(inputs):
-    # Avoid TF-Metal dropping the fused Dense ReLU in graph mode.
+    # Avoid TF-Metal dropping the usual ReLU
     return keras.ops.maximum(inputs, 0)
 
 
 @keras.saving.register_keras_serializable(package="ArtEmis")
 class ImageEncoder(keras.Model):
+    """"This Model converts images into the common latent vector
+        It uses tranfer learning from Keras ResNet50"""
     def __init__(self, latentSpaceDimension, **kwargs):
             super().__init__(**kwargs)
             self.latentSpaceDimension = latentSpaceDimension
@@ -26,7 +28,9 @@ class ImageEncoder(keras.Model):
             self.dropout = Dropout(0.3)
             self.outputLayer = Dense(latentSpaceDimension)
             self.normalize = UnitNormalization(axis=-1)
+
     def build(self, input_shape):
+        """"Creates the encoders weights properly"""
         self.firstLayer.build((None, self.base_model.output_shape[-1]))
         self.outputLayer.build((None, 256))
         super().build(input_shape)
@@ -47,6 +51,8 @@ class ImageEncoder(keras.Model):
 
 @keras.saving.register_keras_serializable(package="ArtEmis")
 class TextEncoder(keras.Model):
+    """"This Model converts text into the common latent vector
+        It uses tranfer learning from Keras MiniLM"""
     def __init__(self, latentSpaceDimension, **kwargs):
             super().__init__(**kwargs)
 
@@ -59,7 +65,9 @@ class TextEncoder(keras.Model):
             self.dropout = Dropout(0.3)
             self.outputLayer = Dense(latentSpaceDimension)
             self.normalize = UnitNormalization(axis=-1)
+
     def build(self, input_shape):
+        """"Creates the encoders weights properly"""
         self.firstLayer.build((None, self.base_model.output_shape[-1]))
         self.outputLayer.build((None, 256))
         super().build(input_shape)

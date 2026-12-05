@@ -4,7 +4,6 @@ from model.latentSpaceModel.latentSpaceModel import latentSpaceModel
 from utils import generateLatentClassLabels
 from utils import trainLatentModel
 from data_processing.wikiart_processing import process_data
-from sklearn.model_selection import train_test_split
 import numpy as np
 
 BATCHSIZE = 32
