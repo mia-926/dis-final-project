@@ -13,11 +13,12 @@ def projectionRelu(inputs):
 
 @keras.saving.register_keras_serializable(package="ArtEmis")
 class ImageEncoder(keras.Model):
-    def __init__(self, latentSpaceDimension, **kwargs):
+    def __init__(self, latentSpaceDimension, backbone="ResNet50", weights="imagenet", **kwargs):
             super().__init__(**kwargs)
             self.latentSpaceDimension = latentSpaceDimension
-            self.base_model = keras.applications.ResNet50(
-                    weights="imagenet",
+            self.backbone = backbone
+            self.base_model = getattr(keras.applications, backbone)(
+                    weights=weights,
                     include_top=False,
                     pooling="avg"
                 )
@@ -33,7 +34,7 @@ class ImageEncoder(keras.Model):
 
     def get_config(self):
         config = super().get_config()
-        config.update({"latentSpaceDimension": self.latentSpaceDimension})
+        config.update({"latentSpaceDimension": self.latentSpaceDimension, "backbone": self.backbone})
         return config
         
     def call(self, inputs, training=False):
@@ -47,11 +48,12 @@ class ImageEncoder(keras.Model):
 
 @keras.saving.register_keras_serializable(package="ArtEmis")
 class TextEncoder(keras.Model):
-    def __init__(self, latentSpaceDimension, **kwargs):
+    def __init__(self, latentSpaceDimension, preset="all_minilm_l6_v2_en", loadWeights=True, **kwargs):
             super().__init__(**kwargs)
 
+            self.preset = preset
             self.base_model = keras_hub.models.TextEmbedder.from_preset(
-                "all_minilm_l6_v2_en", compile=False
+                preset, load_weights=loadWeights, compile=False
             )
             self.latentSpaceDimension = latentSpaceDimension
             self.base_model.trainable = False
@@ -66,7 +68,7 @@ class TextEncoder(keras.Model):
 
     def get_config(self):
         config = super().get_config()
-        config.update({"latentSpaceDimension": self.latentSpaceDimension})
+        config.update({"latentSpaceDimension": self.latentSpaceDimension, "preset": self.preset})
         return config
         
     def call(self, inputs, training=False):
@@ -79,11 +81,15 @@ class TextEncoder(keras.Model):
     
 @keras.saving.register_keras_serializable(package="ArtEmis")
 class latentSpaceModel(keras.Model):
-    def __init__(self, allLabels, latentSpaceDimension, temperatures, emotionLossWeight, **kwargs):
+    def __init__(
+        self, allLabels, latentSpaceDimension, temperatures, emotionLossWeight,
+        imageBackbone="ResNet50", textPreset="all_minilm_l6_v2_en",
+        imageWeights="imagenet", textWeights=True, **kwargs,
+    ):
         super().__init__(**kwargs)
         self.latentSpaceDimension = latentSpaceDimension
-        self.imageEncoder = ImageEncoder(latentSpaceDimension)
-        self.textEncoder = TextEncoder(latentSpaceDimension)
+        self.imageEncoder = ImageEncoder(latentSpaceDimension, backbone=imageBackbone, weights=imageWeights)
+        self.textEncoder = TextEncoder(latentSpaceDimension, preset=textPreset, loadWeights=textWeights)
         self.allLabels = list(allLabels)
 
         self.emotionLossWeight = emotionLossWeight
@@ -186,10 +192,18 @@ class latentSpaceModel(keras.Model):
         config.update({
             "allLabels": self.allLabels,
             "latentSpaceDimension": self.latentSpaceDimension,
+            "imageBackbone": self.imageEncoder.backbone,
+            "textPreset": self.textEncoder.preset,
             "temperatures": self.temperatures,
             "emotionLossWeight": self.emotionLossWeight
         })
         return config
+
+    @classmethod
+    def from_config(cls, config, custom_objects=None):
+        # A saved latent model already contains the encoder weights.
+        config = {**config, "imageWeights": None, "textWeights": False}
+        return super().from_config(config, custom_objects=custom_objects)
         
     def call(self, inputs, training=False):
         imageInputs, textInputs = inputs

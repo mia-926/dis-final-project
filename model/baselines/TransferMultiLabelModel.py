@@ -6,7 +6,25 @@ def projectionRelu(inputs):
     # Avoid TF-Metal dropping the fused Dense ReLU in graph mode.
     return keras.ops.maximum(inputs, 0)
 
+"""
+Define TransferMultiLabelModel class
+This has the same task as the MultiLabelModel
+except we are using ResNet as a feature extractor
+and using transfer learning in hopes of improving 
+the performance
 
+There is an option to use the smaller or larger ResNet model
+
+Similiar to the other baselines, there is a dense layer with 256
+nodes followed by dropout and a final output layer with 9 outputs
+for each emotion using softmax.
+
+There is also an option in this class to add a second dense layer
+as we tested if this improves model performance
+
+The projectionRelu is used because normal relu does not work
+properly on apply silicon gpu but it does the same thing
+"""
 class TransferMultiLabelModel(keras.Model):
     def __init__(self, num_classes, size="small", *, second_dense_units=None, **kwargs):
         super().__init__(**kwargs)

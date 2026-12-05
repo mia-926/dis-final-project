@@ -12,6 +12,8 @@ unique_images_224_names
 *.pkl
 *.npy
 *.npz
+*.png
+*.csv
 
 # Icon must end with two \r
 Icon
@@ -232,3 +234,5 @@ pyrightconfig.json
 /data/**/*.npy
 /data/**/*.npz
 /results/*.png
+/results/analysis/
+!/results/blog_plots/**/*.png

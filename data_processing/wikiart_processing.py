@@ -7,7 +7,6 @@ import keras
 import numpy as np 
 import pandas 
 import hashlib 
-import pickle 
 import json 
 
 # The salt is used to randomize the hash values for artwork to ensure both test and train have 
@@ -30,10 +29,8 @@ DIRECTORY = Path(__file__).parent.parent
 image_path: str = str(DIRECTORY) + "/data/wikiart" 
 text_path: str = str(DIRECTORY) + "/data/artemis_v0/artemis_dataset_release_v0.csv"
 
-# Cache for the unique image array, so images only get processed once:
-cache_dir = DIRECTORY / "data" / "artemis_v0"
-images_cache_path = cache_dir / f"unique_images_{IMAGE_DIMENSIONS}.npy"
-names_cache_path = cache_dir / f"unique_images_{IMAGE_DIMENSIONS}_names.pkl"
+SAVED_IMAGES = Path(text_path).with_name(f"unique_images_{IMAGE_DIMENSIONS}.npy")
+SAVED_NAMES = SAVED_IMAGES.with_name(f"{SAVED_IMAGES.stem}_names.json")
 
 
 def parse_wikiart_json(painting):
@@ -82,15 +79,15 @@ def parse_artwork_data():
     """
 
     OUTPUT = "data/comparisons/wikiart_trimmed.json"
-    offset = 0 
-    written = 0 
-    seen = set() # # keeps track of seen artworks and avoids duplicates 
+    offset = 0
+    written = 0
+    seen = set() # keeps track of seen artworks and avoids duplicates
     train = []
     test = []
 
-    with open(text_path, "r", newline="", encoding="utf-8") as artemis_dataset, open(OUTPUT, "w", encoding="utf-8") as wikiart_trimmed: 
+    with open(text_path, "r", newline="", encoding="utf-8") as artemis_dataset, open(OUTPUT, "w", encoding="utf-8") as wikiart_trimmed:
         reader = csv.reader(artemis_dataset) # using CSV reader to handle potential commas in the explanation column
-        next(artemis_dataset) # skips header 
+        next(artemis_dataset) # skips header
         wikiart_trimmed.write("[\n")
 
         for line_number, parts in enumerate(reader, start=2):
@@ -108,8 +105,8 @@ def parse_artwork_data():
             else:
                 train.append(Artwork(painting, emotion, explanation, normalized_hash))
 
-            # 2. Processes and writes the relevant data to the JSON file for comparison with SMK data: 
-            entry = parse_wikiart_json(painting) 
+            # 2. Processes and writes the relevant data to the JSON file for comparison with SMK data:
+            entry = parse_wikiart_json(painting)
 
             str_record = entry["title"] if entry["title"] is not None else "" + entry["artist"] if entry["artist"] is not None else "" + entry["year_of_creation"] if entry["year_of_creation"] is not None else ""
             if str_record not in seen:
@@ -122,31 +119,6 @@ def parse_artwork_data():
         wikiart_trimmed.write("\n]\n")
 
     return np.array(train), np.array(test)
-
-
-# def save_data(train, test): 
-    """
-    Saves the training and testing datasets to a .pkl file for later use. 
-    NOTE: this function is commented out due to memory usage issues. As is, it crashes the average computer 
-    due to excessive memory use. It is still included in case of future fixes but not usable in its current
-    state. 
-    """
-
-    # Now that all the data has been validated and is ready to be saved, we can process the images 
-    # and save their vector representations. It may take a bit of time: 
-    # count: int = 0 # TODO remove 
-    # for entry in train: 
-    #     print(f"{count}. Processing training image: {entry.painting_name}")
-    #     entry.painting = entry.process_image(entry.painting_path) 
-    #     count += 1
-    # for entry in test: 
-    #     print(f"{count}. Processing testing image: {entry.painting_name}")
-    #     entry.painting = entry.process_image(entry.painting_path)
-    #     count += 1
-
-    # Finally the training and testing datasets are saved to a .pkl file for later use: 
-    # with open(str(directory) + "/data/artemis_v0/processed_data_v0.pkl", "wb") as f: 
-    #     pickle.dump((train, test), f, protocol=pickle.HIGHEST_PROTOCOL) 
 
 
 class Artwork:
@@ -163,11 +135,6 @@ class Artwork:
       for every painting, regardless of the emotion or explanation associated with it. This is intentional 
       in order for all data entries associated with a given painting to be grouped together in either 
       the training or testing set. 
-
-    The class also includes the process_image method, which takes in an image path, 
-    resizes and normalizes it, and returns the processed image data as a NumPy array 
-    suitable for model input. 
-
     The processed image is not stored in the object in order to save memory and time. 
     """
 
@@ -228,34 +195,10 @@ class Artwork:
 
         subdirectory = painting[0].upper()  # gets the first letter of the painting name 
         return os.path.join(image_path, subdirectory, painting + ".jpg") 
-    
-
-    def process_image(self, image_path):
-        """
-        Takes in an image path, resizes and normalizes it, and returns the processed image data 
-        as a NumPy array suitable for model input. The result of this function should be assigned to
-        the variable self.painting in the Artwork object: 
-        self.painting = self.process_image(self.painting_path) 
-        """
-
-        img = keras.utils.load_img(image_path, target_size=(IMAGE_DIMENSIONS, IMAGE_DIMENSIONS))
-        img_array = keras.utils.img_to_array(img)
-        img_batch = np.expand_dims(img_array, axis=0) # adds a batch dimension to the image array 
-        img_normalized = img_batch / 255.0 # normalizes pixel values to between [0, 1] 
-        return img_normalized 
-
-    def get_image(self, images):
-        """
-        Returns this artwork's image from the shared unique image array, normalized to [0, 1]
-        and with a batch dimension, in the same format process_image() returns.
-        """
-
-        return np.expand_dims(images[self.painting].astype(np.float32) / 255.0, axis=0)
-
 
 def assign_image_indices(train, test):
     """
-    Builds a sorted list of unique painting names and gives each Artwork an image index
+    Builds a sorted list of unique artwork names and gives each Artwork an image index
     pointing into that list (and the matching row of the unique image array)
     """
 
@@ -271,79 +214,43 @@ def assign_image_indices(train, test):
     return painting_names
 
 
-def build_unique_images(painting_names):
+def load_unique_images(painting_names):
     """
-    Processes every unique painting once and writes the images to a .npy file on disk.
-    Images are stored as uint8 (0-255)
+        gives training one resized image per painting
+        when annotations refer to the same painting, they share
+        the painting's images so it isn't loaded more than once
     """
+    if SAVED_IMAGES.exists() and SAVED_NAMES.exists():
+        with SAVED_NAMES.open(encoding="utf-8") as file:
+            saved_names = json.load(file)
+        if saved_names == painting_names:
+            return np.load(SAVED_IMAGES, mmap_mode="r")
 
-    paths = [os.path.join(image_path, name[0].upper(), name + ".jpg") for name in painting_names]
-    missing = [p for p in paths if not os.path.exists(p)]
-    if missing:
-        raise FileNotFoundError(f"{len(missing)} images missing, e.g. {missing[:5]}")
+    size = (IMAGE_DIMENSIONS, IMAGE_DIMENSIONS)
+    images = np.empty((len(painting_names), *size, 3), dtype=np.uint8)
+    for index, name in enumerate(painting_names):
+        path = Path(image_path) / name[0].upper() / f"{name}.jpg"
+        with keras.utils.load_img(path, target_size=size) as image:
+            images[index] = image
 
-    partial_path = images_cache_path.with_suffix(".partial.npy")
-    images = np.lib.format.open_memmap(
-        partial_path, mode="w+", dtype=np.uint8,
-        shape=(len(painting_names), IMAGE_DIMENSIONS, IMAGE_DIMENSIONS, 3))
+    # saves artwork names in a JSON in the same order as the artworks
+    SAVED_NAMES.unlink(missing_ok=True)
+    np.save(SAVED_IMAGES, images)
+    with SAVED_NAMES.open("w", encoding="utf-8") as file:
+        json.dump(painting_names, file, indent=2)
 
-    for i, path in enumerate(paths):
-        img = keras.utils.load_img(path, target_size=(IMAGE_DIMENSIONS, IMAGE_DIMENSIONS))
-        images[i] = np.asarray(img, dtype=np.uint8)
-        if i % 1000 == 0:
-            print(f"Processed {i}/{len(paths)} images")
-
-    images.flush()
-    del images
-    os.replace(partial_path, images_cache_path)
-
-    with open(names_cache_path, "wb") as f:
-        pickle.dump(painting_names, f)
-
-
-def load_unique_images(painting_names, rebuild=False):
-    """
-    Returns the unique image array building it the first time and 
-    loading it from disk after that. It loads as a read-only memory map,
-    so rows are only read from disk when you access them.
-    """
-
-    if not rebuild and images_cache_path.exists() and names_cache_path.exists():
-        with open(names_cache_path, "rb") as f:
-            cached_names = pickle.load(f)
-        if cached_names == painting_names:
-            print(f"Loading cached images from {images_cache_path}")
-            return np.load(images_cache_path, mmap_mode="r")
-        print("Cached images don't match the current dataset, rebuilding...")
-
-    build_unique_images(painting_names)
-    return np.load(images_cache_path, mmap_mode="r")
+    return np.load(SAVED_IMAGES, mmap_mode="r")
 
 
 def process_data(): 
     """
     Assembles the training and testing datasets, determines the split accuracy, validates that there 
     are no overlapping artworks, returns everything in the form of two lists (train, test) to feed into the model. 
-    All artwork paths in the lists can be transfored into vectors using the process_image() method. 
     """
 
     verbose: bool = True 
     train, test = parse_artwork_data()
 
-    paths = {artwork.painting_path for data in (train, test) for artwork in data}
-    missing = {path for path in paths if not os.path.exists(path)}
-    if missing:
-        print(f"Skipping {len(missing)} missing images, e.g. {sorted(missing)[:5]}")
-
-    train = np.array([artwork for artwork in train 
-                    if artwork.painting_path not in missing])
-
-    test = np.array([artwork for artwork in test 
-                    if artwork.painting_path not in missing])
-
-    if len(train) == 0 or len(test) == 0:
-        raise ValueError("No images left in the training or testing set. Check the dataset paths.")
-    
     print(f"Parsed {len(train)} artworks for training and {len(test)} for testing.") 
 
     if verbose: 
@@ -362,7 +269,7 @@ def process_data():
     overlapping_artwork = Artwork.validate_artworks(train, test) 
     if overlapping_artwork: 
         print(f"Overlapping artworks: {overlapping_artwork}") 
-        raise ValueError(f"{len(overlapping_artwork)} overlapping artworks found between training and testing datasets.")
+        os.error(f"{len(overlapping_artwork)} overlapping artworks found between training and testing datasets.")
     print("No overlapping artworks found between training and testing datasets.") 
 
     painting_names = assign_image_indices(train, test)

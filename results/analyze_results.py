@@ -1,208 +1,168 @@
-from glob import escape, glob
-import os
-import pickle
-
+#Use this file to analyze a training results npz file
+from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from scipy.spatial.distance import jensenshannon
-from scipy.stats import rankdata
+from scipy.special import rel_entr, xlogy
+from scipy.stats import spearmanr
+from data_processing.build_emotion_distributions import EMOTIONS, get_split
 
-RESULTS_DIR = "results"
-DATA_DIR = "data/artemis_v0"
-MODEL_NAME = "MultiClassBaseline_v0_v2_0.001"
+ROOT = Path(__file__).resolve().parents[1]
+PREDICTION_PATH = ROOT / "results/MultiClassBaseline_v0_v2_relu_20261202_183502_predictions.npz"
+MODEL_EMOTIONS = sorted(EMOTIONS)
 
+"""
+loads model predictions and matches them to human 
+emotion votes by artwork
 
-def prediction_path(model_name):
-    if model_name.endswith(".npz"):
-        return model_name
-    filename = f"{model_name}_predictions.npz"
-    path = f"{RESULTS_DIR}/{filename}"
-    if os.path.isfile(path):
-        return path
-    matches = glob(f"{RESULTS_DIR}/**/{escape(filename)}", recursive=True)
-    if not matches:
-        raise FileNotFoundError(f"Could not find {filename} under {RESULTS_DIR}/.")
-    if len(matches) > 1:
-        raise ValueError(f"Multiple prediction files found for {model_name}: {', '.join(sorted(matches))}")
-    return matches[0]
-
-
-def load_distributions(model_name, mapping_path=f"{DATA_DIR}/unique_images_224_names.pkl",
-                       *, include_vote_counts=False):
-    with open(mapping_path, "rb") as file:
-        painting_names = np.asarray(pickle.load(file))
-
-    with np.load(prediction_path(model_name)) as data:
-        names = painting_names[data["pieces"]]
+combine ArtEmis v0 and v2 votes, convert counts to proportions, 
+and align the emotion columns with the model's training order
+"""
+def read_predictions(path):
+    with np.load(path) as data:
+        pieces = data["pieces"]
         predictions = data["predictions"]
 
     columns = ["painting", "emotion"]
-    v0 = pd.read_csv(f"{DATA_DIR}/artemis_dataset_release_v0.csv", usecols=columns)
-    v2 = pd.read_csv("data/artemis_v2/Contrastive.csv", usecols=columns)
+    #loads original artemis data
+    v0 = pd.read_csv(ROOT / "data/artemis_v0/artemis_dataset_release_v0.csv", usecols=columns)
+    #loads artemis 2 data
+    v2 = pd.read_csv(ROOT / "data/artemis_v2/Contrastive.csv", usecols=columns)
+    # Training assigns image IDs using sorted ArtEmis v0 painting names.
+    paintings = np.sort(v0["painting"].unique())
+    names = paintings[pieces]
+
     votes = pd.concat([v0, v2], ignore_index=True)
-    votes = votes[votes["painting"].isin(names)]
+    counts = pd.crosstab(votes["painting"], votes["emotion"]).loc[names, MODEL_EMOTIONS]
+    totals = counts.sum(axis=1)
+    truth = counts.div(totals, axis=0)
 
-    counts = pd.crosstab(votes["painting"], votes["emotion"]).sort_index(axis=1)
-    truth = counts.div(counts.sum(axis=1), axis=0).loc[names]
-
-    # prediction file uses NaN rows for paintings in train
-    validation = np.isfinite(predictions).all(axis=1)
-    predicted = pd.DataFrame(
-        predictions[validation], index=names[validation], columns=truth.columns
-    )
-    if include_vote_counts:
-        return truth.loc[~validation], truth.loc[validation], predicted, counts.sum(axis=1)
-    return truth.loc[~validation], truth.loc[validation], predicted
+    # trainModel leaves paintings without validation predictions as NaN
+    valid = np.isfinite(predictions).all(axis=1)
+    predicted = pd.DataFrame(predictions[valid], index=truth.index[valid], columns=MODEL_EMOTIONS)
+    return truth.loc[~valid], truth.loc[valid], predicted, totals.loc[valid]
 
 
-def dominant_weights(values):
-    top = np.isclose(values, values.max(axis=1, keepdims=True))
-    return top / top.sum(axis=1, keepdims=True)
-
-
-def plot_distributions(training, validation, predictions, dominant=False):
-    distributions = {
-        "Training": training,
-        "Validation": validation,
-        "Predictions": predictions,
-    }
-    if dominant:
-        for name, distribution in distributions.items():
-            shares = dominant_weights(distribution.to_numpy())
-            distributions[name] = pd.DataFrame(shares, columns=distribution.columns)
-        title = "Tie-aware dominant emotion distributions"
-        ylabel = "Proportion of artworks"
-    else:
-        title = "Mean emotion distributions"
-        ylabel = "Mean emotion probability"
-
-    means = pd.DataFrame({name: dist.mean() for name, dist in distributions.items()})
-    ax = means.plot.bar(figsize=(12, 5))
-    ax.set(title=title, ylabel=ylabel, xlabel="Emotion")
-    ax.tick_params(axis="x", labelrotation=45)
-    return ax.figure
-
-
-def plot_class_error(validation, predictions):
-    error = (predictions - validation).abs().mean()
-    ax = error.plot.barh(figsize=(10, 5))
-    ax.set(title="Prediction error by emotion", xlabel="Mean absolute error")
-    return ax.figure
-
-
-def plot_prediction_bias(validation, predictions):
-    bias = (predictions - validation).mean() * 100
-    ax = bias.plot.barh(figsize=(10, 5), color=np.where(bias > 0, "tab:orange", "tab:blue"))
-    ax.axvline(0, color="black", linewidth=1)
-    ax.set(title="Prediction bias by emotion", xlabel="Mean error (percentage points)")
-    return ax.figure
-
-
+"""
+Calculates the spearman of given true and predicted labels
+The spearman is a metric to tell us how closely the model
+and humans rank the emotions for each artwork
+"""
 def spearman_per_artwork(truth, predicted):
-    #Correlate emotion ranks within each painting using average ranks for ties
-    truth_ranks = rankdata(truth, axis=1)
-    predicted_ranks = rankdata(predicted, axis=1)
-    truth_ranks -= truth_ranks.mean(axis=1, keepdims=True)
-    predicted_ranks -= predicted_ranks.mean(axis=1, keepdims=True)
-    numerator = (truth_ranks * predicted_ranks).sum(axis=1)
-    denominator = np.linalg.norm(truth_ranks, axis=1) * np.linalg.norm(predicted_ranks, axis=1)
-    # A constant distribution has no rank variance, so its correlation is undefined
-    return np.divide(
-        numerator, denominator, out=np.full_like(numerator, np.nan), where=denominator > 0
-    )
+    correlations = np.full(len(truth), np.nan)
+    # Spearman is undefined when either row is constant
+    valid = (np.ptp(truth, axis=1) > 0) & (np.ptp(predicted, axis=1) > 0)
+    for i in np.flatnonzero(valid):
+        correlations[i] = spearmanr(truth[i], predicted[i]).statistic
+    return correlations
 
+"""
+Compute evaluation metrics for each artwork
 
-def pairwise_agreement_per_artwork(truth, predicted):
-    #Score each strict human preference once, with half credit for model ties
-    left, right = np.triu_indices(truth.shape[1], k=1)
-    human_order = np.sign(truth[:, left] - truth[:, right])
-    model_order = np.sign(predicted[:, left] - predicted[:, right])
-    ordered = human_order != 0
-    pair_count = ordered.sum(axis=1)
-    correct = (ordered & (human_order == model_order)).sum(axis=1)
-    model_ties = (ordered & (model_order == 0)).sum(axis=1)
-    credit = correct + 0.5 * model_ties
-    return np.divide(
-        credit, pair_count, out=np.full_like(credit, np.nan), where=pair_count > 0
-    )
-
-
+Rank the model's top emotion by its share of human votes, giving
+tied emotions the same rank. 
+Clips predictions for the log based metrics to avoid taking the log 
+of zero
+"""
 def artwork_metrics(truth, predicted):
-    true_entropy = -(truth * np.log2(np.clip(truth, 1e-10, 1))).sum(axis=1)
-    predicted_entropy = -(predicted * np.log2(np.clip(predicted, 1e-10, 1))).sum(axis=1)
+    choice = predicted.argmax(axis=1)
+    human_share = truth[np.arange(len(truth)), choice]
+    # Competition rank includes all ties at the cutoff.
+    human_rank = 1 + (truth > human_share[:, None]).sum(axis=1)
+    safe_predicted = np.clip(predicted, 1e-10, 1)
+    error = predicted - truth
+
     return pd.DataFrame({
+        "Standard Accuracy": truth.argmax(axis=1) == choice,
+        "Tie-Aware Accuracy": human_rank == 1,
+        "Top-2 Accuracy": (human_rank <= 2) & (human_share > 0),
+        "Top-3 Accuracy": (human_rank <= 3) & (human_share > 0),
         "JS Divergence": jensenshannon(truth, predicted, axis=1, base=2) ** 2,
-        "Distribution Overlap": np.minimum(truth, predicted).sum(axis=1),
-        "Spearman Correlation": spearman_per_artwork(truth, predicted),
-        "Pairwise Ranking Agreement": pairwise_agreement_per_artwork(truth, predicted),
-        "True Entropy": true_entropy,
-        "Predicted Entropy": predicted_entropy,
+        "Mean Spearman Correlation": spearman_per_artwork(truth, predicted),
+        "KL Divergence": rel_entr(truth, safe_predicted).sum(axis=1),
+        "Cross Entropy": -xlogy(truth, safe_predicted).sum(axis=1),
+        "MAE": np.abs(error).mean(axis=1),
+        "MSE": (error ** 2).mean(axis=1),
     })
 
 
-def summary_metrics(truth, predicted, per_artwork):
-    rows = np.arange(len(truth))
-    choice = predicted.argmax(axis=1)
-    winners = dominant_weights(truth) > 0
-    single_winner = winners.sum(axis=1) == 1
-    correct = winners[rows, choice]
-    log_truth = np.log(np.clip(truth, 1e-10, 1))
-    log_predicted = np.log(np.clip(predicted, 1e-10, 1))
+"""
+Emotion retrieval: for each emotion, take the k paintings the model
+scores highest for that emotion and measure the Vote Share, the mean
+share of human votes for that emotion across the k
+
+Random is what k randomly chosen paintings would score on average, and
+Max is the best any model could score on these paintings.
+
+"something else" is left out because it is not a meaningful search.
+The last row, Mean, averages the 8 emotions.
+"""
+RETRIEVAL_EMOTIONS = [emotion for emotion in MODEL_EMOTIONS if emotion != "something else"]
+
+def emotion_retrieval(truth, predicted, k=100, emotions=RETRIEVAL_EMOTIONS):
+    rows = {}
+    for emotion in emotions:
+        top = predicted[emotion].nlargest(k).index
+        best = truth[emotion].nlargest(k).index
+        rows[emotion] = {
+            "Vote Share": truth.loc[top, emotion].mean(),
+            "Random Vote Share": truth[emotion].mean(),
+            "Max Vote Share": truth.loc[best, emotion].mean(),
+        }
+    table = pd.DataFrame.from_dict(rows, orient="index")
+    table.loc["Mean"] = table.mean()
+    return table
+
+
+"""
+return the share of paintings where each emotion ranks first
+"""
+def dominant_shares(distributions):
+    winners = distributions.eq(distributions.max(axis=1), axis=0)
+    return winners.div(winners.sum(axis=1), axis=0).mean()
+
+"""
+Save four bar charts comparing human votes and model predictions
+"""
+def save_plots(output, truth, predicted):
     error = predicted - truth
-    return {
-        "Standard Accuracy": (truth.argmax(axis=1) == choice).mean(),
-        "Tie-Aware Accuracy": correct.mean(),
-        "Both-Sides Tie-Aware Accuracy": (winners * dominant_weights(predicted)).sum(axis=1).mean(),
-        "Unambiguous Accuracy": correct[single_winner].mean() if single_winner.any() else np.nan,
-        "Human Agreement": truth[rows, choice].mean(),
-        "Distribution Overlap": per_artwork["Distribution Overlap"].mean(),
-        "JS Divergence": per_artwork["JS Divergence"].mean(),
-        "Mean Spearman Correlation": per_artwork["Spearman Correlation"].mean(),
-        "Paintings with Defined Spearman": per_artwork["Spearman Correlation"].count(),
-        "Mean Pairwise Ranking Agreement": per_artwork["Pairwise Ranking Agreement"].mean(),
-        "Paintings with Defined Pairwise Agreement": per_artwork["Pairwise Ranking Agreement"].count(),
-        "KL Divergence": (truth * (log_truth - log_predicted)).sum(axis=1).mean(),
-        "Cross Entropy": -(truth * log_predicted).sum(axis=1).mean(),
-        "MAE": np.abs(error).mean(),
-        "MSE": (error ** 2).mean(),
-        "Entropy MAE": (per_artwork["True Entropy"] - per_artwork["Predicted Entropy"]).abs().mean(),
-    }
+    mean = pd.DataFrame({"Human": truth.mean(), "Model": predicted.mean()})
+    dominant = pd.DataFrame({"Human": dominant_shares(truth), "Model": dominant_shares(predicted)})
+    plots = [
+        ("mean_distributions", mean, "Mean emotion probability"),
+        ("dominant_distributions", dominant, "Proportion of artworks"),
+        ("class_error", error.abs().mean(), "Mean absolute error"),
+        ("prediction_bias", error.mean() * 100, "Mean error (percentage points)"),
+    ]
+    for filename, values, label in plots:
+        ax = values.plot.barh(figsize=(8, 4), xlabel=label)
+        ax.figure.tight_layout()
+        ax.figure.savefig(output / f"{filename}.png", dpi=150)
+        plt.close(ax.figure)
 
 
-def save_metrics(output, model_name, training, validation, predictions):
-    truth = validation.to_numpy()
-    predicted = predictions.to_numpy()
-    baseline = np.tile(training.mean().to_numpy(), (len(truth), 1))
-    per_artwork = artwork_metrics(truth, predicted)
-    per_artwork.index = validation.index.rename("painting")
-    per_artwork.sort_values("JS Divergence").to_csv(f"{output}/per_artwork_metrics.csv")
+def main(path):
+    _, truth, predicted, _ = read_predictions(path)
+    name = Path(path).stem.removesuffix("_predictions")
+    output = Path("results/analysis") / name
+    output.mkdir(parents=True, exist_ok=True)
 
-    metrics = pd.DataFrame.from_dict({
-        model_name: summary_metrics(truth, predicted, per_artwork),
-        "Naive Baseline": summary_metrics(truth, baseline, artwork_metrics(truth, baseline)),
-    }, orient="index")
-    metrics.to_csv(f"{output}/metrics.csv")
+    scores = artwork_metrics(truth.to_numpy(), predicted.to_numpy())
+    summary = scores.mean().to_frame().T
+    summary.index = [name]
+    summary.to_csv(output / "metrics.csv")
 
-
-def main(model_name=MODEL_NAME):
-    training, validation, predictions = load_distributions(model_name)
-    output = f"{RESULTS_DIR}/analysis/{model_name}"
-    os.makedirs(output, exist_ok=True)
-    save_metrics(output, model_name, training, validation, predictions)
-
-    plots = {
-        "class_error": plot_class_error(validation, predictions),
-        "prediction_bias": plot_prediction_bias(validation, predictions),
-        "dominant_distributions": plot_distributions(training, validation, predictions, dominant=True),
-        "mean_distributions": plot_distributions(training, validation, predictions),
-    }
-    for name, figure in plots.items():
-        figure.tight_layout()
-        figure.savefig(f"{output}/{name}.png", dpi=200)
-        plt.close(figure)
-    print("Saved plots and CSVs to", output)
+    scores.index = truth.index
+    scores = scores.rename(columns={
+        "Mean Spearman Correlation": "Spearman Correlation",
+        "Mean Pairwise Ranking Agreement": "Pairwise Ranking Agreement",
+    })
+    # sort from low to high JS Divergence
+    scores.sort_values("JS Divergence").to_csv(output / "per_artwork_metrics.csv")
+    save_plots(output, truth, predicted)
+    print(f"Analyzed {len(truth):,} paintings. Saved CSVs and plots to {output}")
 
 
 if __name__ == "__main__":
-    main()
+    main(PREDICTION_PATH)

@@ -3,7 +3,10 @@ import numpy as np
 from PIL import Image
 from data_processing.wikiart_processing import process_data 
 
-
+"""
+This file plots how many artworks hvae each emotion in
+the train and test sets
+"""
 # NOTE: run from terminal with the command: python -m results.data_generation 
 
 SPLIT = 0.8 # 80% train, 20% test 

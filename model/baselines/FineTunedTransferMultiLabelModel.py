@@ -12,18 +12,35 @@ def projectionRelu(inputs):
     # Avoid TF-Metal dropping the fused Dense ReLU in graph mode.
     return keras.ops.maximum(inputs, 0)
 
-
+"""
+This functionallows to pass in a checkpoint so we can start finetuning after already
+training the head with a MultiLabelModel
+"""
 def load_pretrained_model(num_classes, *, image_shape, unfreeze_from=5, checkpoint=CHECKPOINT):
     model = FineTunedTransferMultiLabelModel(num_classes, unfreeze_from=unfreeze_from)
     model.build((None, *image_shape))
     model.load_weights(str(checkpoint))
     return model
 
+"""
+Define FineTunedTransferMultiLabelModel class
+This is the same as TransferMultiLabelModel
+except instead of using ResNet as a feature extractor,
+we are fine-tuning it by unfreezing either the last stage
+or last 2 stages
 
+When initializing the class, you can pass what stage you want 
+to unfreeze from
+
+Like the other baselines, this has a dense layer with 256 nodes, 
+dropout, and an output layer for the 9 emotions using softmax
+
+The projectionRelu is used because normal relu does not work
+properly on apply silicon gpu but it does the same thing
+"""
 @keras.saving.register_keras_serializable()
 class FineTunedTransferMultiLabelModel(keras.Model):
     #The original ResNet50 transfer classifier with selected final stages unfrozen
-
     def __init__(self, num_classes, unfreeze_from=5, *, backbone_weights=None, **kwargs):
         super().__init__(**kwargs)
         self.num_classes = num_classes
